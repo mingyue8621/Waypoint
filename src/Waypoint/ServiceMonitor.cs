@@ -12,10 +12,47 @@ enum ServiceKind { Server, DevHost, Client, Recorder }
 sealed partial record Service(string Name, ServiceKind Kind, int[] Ports, string Match)
 {
     static int Port(string variable, int fallback) => int.TryParse(Environment.GetEnvironmentVariable(variable), out int p) ? p : fallback;
-    // 8090, not 8080: Steam's steamwebhelper holds 8080 (--remote-debugging-port) whenever the client is open, and the
-    // patch web server then cannot bind at all.
+    // The patch web server binds Patch.WebUrl's port, and live.ps1 hands the server that address; the lamp therefore has to
+    // expect the port the server's own Config\localexile.conf names. 8090 stays the fallback: Steam's steamwebhelper holds
+    // 8080 (--remote-debugging-port) whenever the client is open, and the patch web server then cannot bind at all.
     static int PatchWebPort => Environment.GetEnvironmentVariable("Game_PATCH_URL") is { } url
-        && Uri.TryCreate(url, UriKind.Absolute, out var u) ? u.Port : 8090;
+        && Uri.TryCreate(url, UriKind.Absolute, out var u) ? u.Port
+        : ConfiguredPatchWebPort() ?? 8090;
+
+    /// <summary>The port <c>Patch.WebUrl</c> names in the conf beside the launcher's own executable; null when that file
+    /// has no such line or it is not a URL. The folder comes from <see cref="Environment.ProcessPath"/>, not
+    /// <see cref="AppContext.BaseDirectory"/>: ServerLauncher is published with IncludeAllContentForSelfExtract, so the
+    /// bundle unpacks itself under %TEMP% and BaseDirectory is that temporary folder, not the folder of the exe.</summary>
+    static int? ConfiguredPatchWebPort()
+    {
+        foreach (string? folder in new[]
+                 {
+                     Environment.ProcessPath is { } exe ? Path.GetDirectoryName(exe) : null,
+                     AppContext.BaseDirectory,
+                 })
+            if (!string.IsNullOrEmpty(folder) && ReadPatchWebPort(Path.Combine(folder, "Config", "localexile.conf")) is int port)
+                return port;
+        return null;
+    }
+
+    /// <summary>The port the conf's <c>Patch.WebUrl</c> line names; null when the file or the line is missing.</summary>
+    static int? ReadPatchWebPort(string conf)
+    {
+        try
+        {
+            if (!File.Exists(conf)) return null;
+            foreach (string line in File.ReadLines(conf))
+            {
+                string text = line.Trim();
+                if (text.Length == 0 || text[0] == '#') continue;
+                int split = text.IndexOf('=');
+                if (split < 0 || !text[..split].Trim().Equals("Patch.WebUrl", StringComparison.OrdinalIgnoreCase)) continue;
+                return Uri.TryCreate(text[(split + 1)..].Trim().Trim('"'), UriKind.Absolute, out var uri) ? uri.Port : null;
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { }
+        return null;
+    }
 
     public static Service Patch { get; } = new("Patch", ServiceKind.Server, [Port("Game_PATCH_TCP_PORT", 12995), PatchWebPort], "GameServer.Patch.dll");
     public static Service Auth { get; } = new("Auth", ServiceKind.Server, [Port("Game_LOGIN_PORT", 20493)], "GameServer.Auth.dll");
