@@ -20,9 +20,9 @@ public sealed record ModEntry(string Id, string Version, string Kind, string[] D
     /// guessing from the folder's depth (a mods folder can be moved). Empty for an entry not read from a checkout.</summary>
     public string Root { get; init; } = "";
     /// <summary>The manifest's name, or the id for a mod without one.</summary>
-    /// <summary>The manifest's name in the launcher's language (LocalExile-Mods names every mod and the launcher's catalogs
-    /// carry the reviewed translations), or the id for a mod without one.</summary>
-    public string Title => L.Text(Name.Length > 0 ? Name : Id);
+    public string Title => Name.Length > 0 ? Name : Id;
+    public string DisplayTitle => Name.Length > 0 ? L.Text(Name) : Id;
+    public string DisplayDescription => L.Text(Description);
     /// <summary>The declarations of its settings (settings.json beside its mod.json), when it has any.</summary>
     public string SettingsFile => Folder.Length > 0 && File.Exists(Path.Combine(Folder, ModSettingsForm.DeclarationsFile)) ? Path.Combine(Folder, ModSettingsForm.DeclarationsFile) : "";
     /// <summary>Its own icon.png: beside its mod.json, or in its source project before it is built; "" when it has none.</summary>
