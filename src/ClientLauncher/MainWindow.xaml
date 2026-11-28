@@ -194,8 +194,11 @@
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Body" Property="Opacity" Value="0.9" />
                             </Trigger>
+                            <!-- 不能点的时候（服务端没开、或正在启动）：整颗按钮变灰，光标也回到普通箭头 -->
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Body" Property="Opacity" Value="0.4" />
+                                <Setter TargetName="Body" Property="Background" Value="#3A3F47" />
+                                <Setter TargetName="Body" Property="Opacity" Value="1" />
+                                <Setter Property="Foreground" Value="#9AA0A8" />
                                 <Setter Property="Cursor" Value="Arrow" />
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -211,6 +214,16 @@
             <Border Background="{StaticResource HeroFallback}" />
             <Image x:Name="HeroImage" Stretch="UniformToFill" SnapsToDevicePixels="True" />
             <Border Background="{StaticResource HeroShade}" />
+            <!-- 底部暗角：主视觉下沿渐暗，左下的标题与注册按钮压在画上时才读得清 -->
+            <Border>
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,1" EndPoint="0,0">
+                        <GradientStop Color="#B3000000" Offset="0" />
+                        <GradientStop Color="#40000000" Offset="0.22" />
+                        <GradientStop Color="#00000000" Offset="0.45" />
+                    </LinearGradientBrush>
+                </Border.Background>
+            </Border>
 
             <Grid>
                 <Grid.RowDefinitions>
@@ -318,11 +331,12 @@
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                             <Border Background="#1B2029" CornerRadius="15" Padding="14,7" Margin="0,0,14,0" BorderBrush="{StaticResource Hair}" BorderThickness="1">
                                 <StackPanel Orientation="Horizontal">
-                                    <Ellipse x:Name="ServerDot" Width="7" Height="7" Fill="{StaticResource Muted}" VerticalAlignment="Center" ToolTip="服务端没有开启" />
-                                    <TextBlock x:Name="ServerLabel" Text="本地服务器" Foreground="#D6CFBF" FontSize="12.5" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                    <Ellipse x:Name="ServerDot" Width="14" Height="14" Fill="{StaticResource Muted}" VerticalAlignment="Center" ToolTip="服务端没有开启" />
+                                    <TextBlock x:Name="ServerLabel" Text="服务器未启动" Foreground="#D6CFBF" FontSize="12.5" Margin="8,0,0,0" VerticalAlignment="Center" />
                                 </StackPanel>
                             </Border>
-                            <Button x:Name="PlayButton" Content="开始游戏" Style="{StaticResource Start}" Click="PlayClicked" />
+                            <Button x:Name="PlayButton" Content="开始游戏" Style="{StaticResource Start}" Click="PlayClicked"
+                                    ToolTipService.ShowOnDisabled="True" ToolTip="服务器还没有启动：先在「流放之路服务端.exe」里启动服务器。" />
                         </StackPanel>
                         <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
                             <Button Content="精选攻略 &amp; 常用工具" Style="{StaticResource LinkText}" FontSize="12"

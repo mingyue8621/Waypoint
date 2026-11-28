@@ -58,7 +58,6 @@ public partial class MainWindow : Window
         LoadArtwork();
         LoadFacts();
         RecordClientFolder();
-        ServerLabel.Text = _server.IsLocal ? "本地服务器" : "远程服务器";
         // 底栏那颗点：服务端一开一关就跟着变，不等玩家点开始游戏。
         _serverPoll.Tick += (_, _) => ShowServerState();
         _serverPoll.Start();
@@ -77,7 +76,11 @@ public partial class MainWindow : Window
     {
         bool up = !_server.IsLocal || Listening(6112);
         ServerDot.Fill = (System.Windows.Media.Brush)FindResource(up ? "Good" : "Muted");
-        ServerDot.ToolTip = up ? "服务器已开启" : "服务器未开启";
+        ServerLabel.Text = up ? "服务器运行中" : "服务器未启动";
+        ServerDot.ToolTip = up ? "服务器运行中" : "服务器未启动";
+        // 服务端没开就把「开始游戏」灰掉：点了也进不去，玩家只会以为卡住。远程副本不探测，恒为可点。
+        PlayButton.IsEnabled = up && !_busy;
+        PlayButton.ToolTip = up ? null : "服务器还没有启动：先在「流放之路服务端.exe」里启动服务器。";
     }
 
     /// <summary>
@@ -402,7 +405,8 @@ public partial class MainWindow : Window
         finally
         {
             _busy = false;
-            PlayButton.IsEnabled = true;
+            // 回到真实状态：服务端还关着就一直灰着，别这一次请求一结束就又变成可点。
+            ShowServerState();
         }
     }
 
