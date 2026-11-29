@@ -72,6 +72,9 @@
   <data name="Text_01c618fd5db4" xml:space="preserve">
     <value>所选模块缺失。</value>
   </data>
+  <data name="Text_01c89edb955c" xml:space="preserve">
+    <value>未找到用于构建 Client/Mods/.merged-cache/ 的原始 Client/Bundles2 或 Client/Data 数据表。</value>
+  </data>
   <data name="Text_01d43e181229" xml:space="preserve">
     <value>它们安全地保留在原处：{0}。</value>
   </data>
@@ -107,6 +110,9 @@
   </data>
   <data name="Text_0269bc06d60e" xml:space="preserve">
     <value>保存到此副本的 {0}；运行中的 Gateway 会重新加载模组。</value>
+  </data>
+  <data name="Text_02927af6ed59" xml:space="preserve">
+    <value>必须先安装 LECE（LocalExile 客户端扩展）才能安装或启用 {0}。是否立即下载、安装并启用 LECE？</value>
   </data>
   <data name="Text_029f92044853" xml:space="preserve">
     <value>黑影祭坛</value>
@@ -219,6 +225,9 @@
   <data name="Text_05d3ec58206c" xml:space="preserve">
     <value>键盘焦点</value>
   </data>
+  <data name="Text_05f86a5b51cc" xml:space="preserve">
+    <value>未安装（默认关闭） · {0}</value>
+  </data>
   <data name="Text_0601b77efc9d" xml:space="preserve">
     <value>无法联系正在运行的 Waypoint。请正常关闭它后重试。两个实例须使用相同的 Windows 权限级别。</value>
   </data>
@@ -246,6 +255,9 @@
   <data name="Text_069d94390a6c" xml:space="preserve">
     <value>检查 Frida</value>
   </data>
+  <data name="Text_06aa70c4cbc2" xml:space="preserve">
+    <value>已彻底卸载 LECE。</value>
+  </data>
   <data name="Text_06afb73ab20b" xml:space="preserve">
     <value>第 1 步，共 2 步 · 赛季与模式</value>
   </data>
@@ -260,6 +272,9 @@
   </data>
   <data name="Text_06fd5b0dcece" xml:space="preserve">
     <value>{0}：不是整数</value>
+  </data>
+  <data name="Text_070443b8a624" xml:space="preserve">
+    <value>Dat 补丁</value>
   </data>
   <data name="Text_070d63bf412e" xml:space="preserve">
     <value>另一个 Waypoint 构建已经打开。请先正常关闭那个窗口，再打开此构建。现有的操作和服务未被停止。</value>
@@ -296,6 +311,9 @@
   </data>
   <data name="Text_087cc665f4f5" xml:space="preserve">
     <value>保持使用经过测试的版本（推荐）</value>
+  </data>
+  <data name="Text_08825e932fa2" xml:space="preserve">
+    <value>有 {0} 个已启用的模组包含 LECE 客户端内容，但 LECE 在“设置”中当前处于关闭状态。</value>
   </data>
   <data name="Text_08834c1903a5" xml:space="preserve">
     <value>区域等级可能影响地图生成。留空则使用默认等级。</value>
@@ -408,6 +426,9 @@
   <data name="Text_0b74b0656b99" xml:space="preserve">
     <value>第 0 代</value>
   </data>
+  <data name="Text_0b75bbfe1a6f" xml:space="preserve">
+    <value>{0} 需要 LECE（LocalExile 客户端扩展），但无法将其安装到链接的 Client 文件夹。请先制作游戏客户端的本地副本。</value>
+  </data>
   <data name="Text_0b776bf7ef90" xml:space="preserve">
     <value>请启动游戏（“控制”页面），登录并进入一个区域，然后重新发送。</value>
   </data>
@@ -446,6 +467,9 @@
   </data>
   <data name="Text_0c26cc1e71ab" xml:space="preserve">
     <value>监视进程正在运行；正在等待其 Gateway 子进程。如果持续如此，请打开 Gateway 输出。</value>
+  </data>
+  <data name="Text_0c27aab64dad" xml:space="preserve">
+    <value>缺少托管运行时文件：Client/nativemods-host/{0}。</value>
   </data>
   <data name="Text_0c2d719569e0" xml:space="preserve">
     <value>构建并安装</value>
@@ -714,11 +738,17 @@
   <data name="Text_11f3f2de97a2" xml:space="preserve">
     <value>房间 {0}：{1}</value>
   </data>
+  <data name="Text_120d07d941ed" xml:space="preserve">
+    <value>需要 LECE</value>
+  </data>
   <data name="Text_121e08966248" xml:space="preserve">
     <value>未找到可用的客户端。已搜索：{0}。</value>
   </data>
   <data name="Text_122b49fe8f4e" xml:space="preserve">
     <value>外观已保存。</value>
+  </data>
+  <data name="Text_123717a7deae" xml:space="preserve">
+    <value>LECE 已在代理模式下启用，但 Client/version.dll 未激活。</value>
   </data>
   <data name="Text_126b8d3e1100" xml:space="preserve">
     <value>重新加载账号</value>
@@ -983,6 +1013,9 @@
   </data>
   <data name="Text_1a3f4323beee" xml:space="preserve">
     <value>不是有效的结果：{0}</value>
+  </data>
+  <data name="Text_1a3fd73c8cee" xml:space="preserve">
+    <value>请先安装 LECE，然后再启用。</value>
   </data>
   <data name="Text_1a4cd9d82bc5" xml:space="preserve">
     <value>选择你的 LocalExile 服务器源码副本所在的文件夹：即包含 GameServer.slnx 和 scripts\dev\live.ps1 的文件夹。Waypoint 会记住它。</value>
@@ -1285,6 +1318,12 @@
   <data name="Text_21d641e62ada" xml:space="preserve">
     <value>LocalExile 已构建完成。有了游戏客户端后，可通过此向导添加：安装 → 运行安装向导。</value>
   </data>
+  <data name="Text_21ddea0a8a93" xml:space="preserve">
+    <value>允许 {0} 使用 RawAccess 吗？</value>
+  </data>
+  <data name="Text_21e08961f3e4" xml:space="preserve">
+    <value>LECE 已在导入表补丁模式下启用，但 Game.patched.exe 尚未使用 .nmimp 打补丁。</value>
+  </data>
   <data name="Text_21ea97893c68" xml:space="preserve">
     <value>此源码副本的 Gateway 尚无物品制作器：请更新 LocalExile，然后开始游戏或启动一次服务器以完成构建。</value>
   </data>
@@ -1368,6 +1407,9 @@
   </data>
   <data name="Text_237ce534dbd1" xml:space="preserve">
     <value>联赛无效或重复。</value>
+  </data>
+  <data name="Text_239be899f024" xml:space="preserve">
+    <value>导入表补丁（.nmimp）</value>
   </data>
   <data name="Text_23a7fbf942ec" xml:space="preserve">
     <value>该更新未成功，因此你仍在使用之前的版本。</value>
@@ -1546,6 +1588,9 @@
   <data name="Text_2743551363a4" xml:space="preserve">
     <value>怪物群</value>
   </data>
+  <data name="Text_2743e9f31032" xml:space="preserve">
+    <value>发行版 {0} 不包含 win-x64 zip 压缩包。</value>
+  </data>
   <data name="Text_275dbda9dedb" xml:space="preserve">
     <value>日落</value>
   </data>
@@ -1670,6 +1715,9 @@
   <data name="Text_298d88416167" xml:space="preserve">
     <value>无法使用 Waypoint 数据文件夹 {0}（{1}），暂时使用默认的 {2}。</value>
   </data>
+  <data name="Text_298e269c1871" xml:space="preserve">
+    <value>正在验证 LECE 套件…</value>
+  </data>
   <data name="Text_29945b65f986" xml:space="preserve">
     <value>游戏数据已提取（第 7 步）</value>
   </data>
@@ -1711,6 +1759,9 @@
   </data>
   <data name="Text_2ad580eaee79" xml:space="preserve">
     <value>恢复模组选择</value>
+  </data>
+  <data name="Text_2ae29d348107" xml:space="preserve">
+    <value>卸载并归档客户端模组</value>
   </data>
   <data name="Text_2ae8aced0bae" xml:space="preserve">
     <value>地标</value>
@@ -2301,6 +2352,9 @@
   <data name="Text_3a4afd0467f5" xml:space="preserve">
     <value>请输入以下类型的游戏值：{0}</value>
   </data>
+  <data name="Text_3a508538e22c" xml:space="preserve">
+    <value>禁用 LECE 时无法还原 Game.patched.exe：{0}</value>
+  </data>
   <data name="Text_3a557a84f373" xml:space="preserve">
     <value>回旋镖</value>
   </data>
@@ -2476,6 +2530,9 @@
   <data name="Text_3e56f666f5c7" xml:space="preserve">
     <value>游戏文件夹在复制过程中发生了变化，因此未使用该副本。</value>
   </data>
+  <data name="Text_3e84d6ada160" xml:space="preserve">
+    <value>未安装 · {0}</value>
+  </data>
   <data name="Text_3e8cf9c948a6" xml:space="preserve">
     <value>没有做任何更改。点击“开始游戏”重试。</value>
   </data>
@@ -2545,6 +2602,9 @@
   <data name="Text_4033ce159a87" xml:space="preserve">
     <value>随机掉落</value>
   </data>
+  <data name="Text_406a373b9a40" xml:space="preserve">
+    <value>无法在链接的 Client 文件夹中运行 LECE。请制作游戏客户端的本地副本，或在“设置”中关闭 LECE。</value>
+  </data>
   <data name="Text_40bb50da160c" xml:space="preserve">
     <value>下移</value>
   </data>
@@ -2584,6 +2644,9 @@
   <data name="Text_41a905338c51" xml:space="preserve">
     <value>位于 Wine 前缀中：{0}。其他 Wine 前缀有各自的设置。</value>
   </data>
+  <data name="Text_41bdda36bc99" xml:space="preserve">
+    <value>LECE 套件缺少必需的运行时文件 {0}。</value>
+  </data>
   <data name="Text_41e68f2cdb38" xml:space="preserve">
     <value>闪电</value>
   </data>
@@ -2598,6 +2661,9 @@
   </data>
   <data name="Text_4228aeb07c41" xml:space="preserve">
     <value>规则</value>
+  </data>
+  <data name="Text_422c5643486d" xml:space="preserve">
+    <value>更新 LECE</value>
   </data>
   <data name="Text_42429a36b8ac" xml:space="preserve">
     <value>物品种类</value>
@@ -2998,6 +3064,9 @@
   <data name="Text_4c95462ff653" xml:space="preserve">
     <value>配置共享游戏系统；在“赛季”中选择使用它们的赛季。</value>
   </data>
+  <data name="Text_4c96a7d3564f" xml:space="preserve">
+    <value>无法将 LECE 安装到链接的 Client 文件夹。请先制作游戏客户端的本地副本。</value>
+  </data>
   <data name="Text_4c9e6a2c6d56" xml:space="preserve">
     <value>查找图标</value>
   </data>
@@ -3015,6 +3084,9 @@
   </data>
   <data name="Text_4cda809eee92" xml:space="preserve">
     <value>正在构建所选修订版本</value>
+  </data>
+  <data name="Text_4ce7bb3facc0" xml:space="preserve">
+    <value>LECE 压缩包大小超过 256 MB 限制。</value>
   </data>
   <data name="Text_4cefcb025be3" xml:space="preserve">
     <value>LocalExile 已更新。点击“开始游戏”启动。</value>
@@ -3109,6 +3181,9 @@
   <data name="Text_4ec6dbda5bb3" xml:space="preserve">
     <value>LocalExile 已更新。</value>
   </data>
+  <data name="Text_4ed167c6db1b" xml:space="preserve">
+    <value>检测到独立版 Content.ggpk 客户端：自动重建 .merged-cache 需要 Steam 的 Bundles2/ 或已解包的 Client/Data/*.datc64 数据表。</value>
+  </data>
   <data name="Text_4ed2e771f1b1" xml:space="preserve">
     <value>正在启动区域采集</value>
   </data>
@@ -3133,6 +3208,9 @@
   <data name="Text_4f4bcbb48773" xml:space="preserve">
     <value>当前源码</value>
   </data>
+  <data name="Text_4fb4024b466d" xml:space="preserve">
+    <value>LECE 不支持客户端版本 {0}（支持：3.29.3c、3.29.3d）。</value>
+  </data>
   <data name="Text_4feda881a8e2" xml:space="preserve">
     <value>桥接程序已停止：{0}</value>
   </data>
@@ -3153,6 +3231,9 @@
   </data>
   <data name="Text_506dc5a78bd1" xml:space="preserve">
     <value>所有文件都已在 {0} 中，但以下文件无法从 {1} 删除，你可以手动删除：</value>
+  </data>
+  <data name="Text_506ed92a67c0" xml:space="preserve">
+    <value>卸载 LECE</value>
   </data>
   <data name="Text_507d2cdd1d1b" xml:space="preserve">
     <value>正在获取拉取请求</value>
@@ -3189,6 +3270,9 @@
   </data>
   <data name="Text_515ed25002b7" xml:space="preserve">
     <value>迁移到 Path of Exile {0}？</value>
+  </data>
+  <data name="Text_516a56472b5d" xml:space="preserve">
+    <value>客户端模组安装因验证失败被阻止。</value>
   </data>
   <data name="Text_5174093cf95b" xml:space="preserve">
     <value>保留旧版本；它不会更新。</value>
@@ -3361,6 +3445,9 @@
   <data name="Text_55cd62661ffd" xml:space="preserve">
     <value>Waypoint Tools 没有回应。游戏是否在运行，且有角色在区域中？</value>
   </data>
+  <data name="Text_55d4ce48215d" xml:space="preserve">
+    <value>LECE 启动前检查失败。</value>
+  </data>
   <data name="Text_55ee85f42f97" xml:space="preserve">
     <value>游戏客户端…</value>
   </data>
@@ -3412,6 +3499,12 @@
   <data name="Text_573bf7ff7f9e" xml:space="preserve">
     <value>不做任何更改。如果此客户端与你平时玩的游戏共用设置，你需要自行在游戏中将“连线模式”设为“预测模式”（Networking Mode → Predictive）。</value>
   </data>
+  <data name="Text_574197840671" xml:space="preserve">
+    <value>激活代理模式前无法还原 Game.patched.exe：{0}</value>
+  </data>
+  <data name="Text_57554df35355" xml:space="preserve">
+    <value>安装并启用 LECE</value>
+  </data>
   <data name="Text_5774139d115b" xml:space="preserve">
     <value>副官</value>
   </data>
@@ -3443,6 +3536,9 @@
     <value>只删除 {0:g} 的这份备份吗？
 
 当前存档不受影响。此备份将无法再用于恢复。</value>
+  </data>
+  <data name="Text_588025366d03" xml:space="preserve">
+    <value>已激活 v{0}（{1}） · {2} · {3} 个客户端模组</value>
   </data>
   <data name="Text_589877b1a7f3" xml:space="preserve">
     <value>上次检查运行状态：</value>
@@ -3621,6 +3717,9 @@
   <data name="Text_5e9647ccdc6e" xml:space="preserve">
     <value>选择要编辑的界面部分。浅色和深色的颜色分开保存。编辑预设方案会创建你的“自定义”方案。</value>
   </data>
+  <data name="Text_5ea95359987b" xml:space="preserve">
+    <value>安装 LECE 模组 {0}？</value>
+  </data>
   <data name="Text_5eb47e8ce8a7" xml:space="preserve">
     <value>切回 main</value>
   </data>
@@ -3629,6 +3728,9 @@
   </data>
   <data name="Text_5efc124c61fa" xml:space="preserve">
     <value>基座</value>
+  </data>
+  <data name="Text_5f0830a4ed6c" xml:space="preserve">
+    <value>发行版安装在启动时会检查 Game.patched.exe 的文件大小并覆盖 .nmimp 导入表补丁。发行版安装请使用代理（version.dll）模式。</value>
   </data>
   <data name="Text_5f08e07b3e2b" xml:space="preserve">
     <value>此仓库没有列出模组。</value>
@@ -3712,6 +3814,9 @@
   <data name="Text_60941b3ce6ff" xml:space="preserve">
     <value>旧的 LocalExile 已删除，游戏客户端已移到这里。你的旧存档仍在 {0} 中。</value>
   </data>
+  <data name="Text_60a209a4d7b3" xml:space="preserve">
+    <value>LECE</value>
+  </data>
   <data name="Text_60ac7167f87b" xml:space="preserve">
     <value>此 LocalExile 只能使用 Path of Exile {0} 客户端，而此文件夹中的客户端是 {1}。LocalExile 需要更新到支持 {1} 的版本。你的存档、账号和登录密钥都会保留。</value>
   </data>
@@ -3759,6 +3864,9 @@
   </data>
   <data name="Text_61755957b7ec" xml:space="preserve">
     <value>已切换到 {0}</value>
+  </data>
+  <data name="Text_618769478f75" xml:space="preserve">
+    <value>LECE 套件缺少 {0}。</value>
   </data>
   <data name="Text_619e3be216f3" xml:space="preserve">
     <value>删除账号…</value>
@@ -3810,6 +3918,9 @@
   </data>
   <data name="Text_62d7d2203fb2" xml:space="preserve">
     <value>启动配置中已关闭模组（Game_MODS=0）</value>
+  </data>
+  <data name="Text_62eb65bd3c73" xml:space="preserve">
+    <value>LECE 已禁用。游戏将在不加载客户端扩展的情况下启动。</value>
   </data>
   <data name="Text_62ec07997eff" xml:space="preserve">
     <value>Gateway 已停止</value>
@@ -3912,6 +4023,9 @@
   <data name="Text_652e32ff2169" xml:space="preserve">
     <value>行走地图 · Frida。在游戏加载新区域时保存区域布局数据。可选；仅附加到此源码副本已准备的客户端。现有采集数据会保留。</value>
   </data>
+  <data name="Text_653f7395dd94" xml:space="preserve">
+    <value>正在安装 LECE…</value>
+  </data>
   <data name="Text_653f9db67e4b" xml:space="preserve">
     <value>探险挖掘及奖励。</value>
   </data>
@@ -3969,6 +4083,9 @@
   <data name="Text_66c9ab177708" xml:space="preserve">
     <value>最大值</value>
   </data>
+  <data name="Text_66cdf7d3e93f" xml:space="preserve">
+    <value>启用 LECE</value>
+  </data>
   <data name="Text_66d94a7468b2" xml:space="preserve">
     <value>Windows 注册表</value>
   </data>
@@ -4002,6 +4119,9 @@
   <data name="Text_676796f86246" xml:space="preserve">
     <value>可用空间不足：客户端在此驱动器上还需要 {0:0.#} GB，而可用空间只有 {1:0.#} GB。</value>
   </data>
+  <data name="Text_677ef2f865ee" xml:space="preserve">
+    <value>客户端 {0}</value>
+  </data>
   <data name="Text_6793e075df11" xml:space="preserve">
     <value>蓝晶矿坑与挖矿进度。</value>
   </data>
@@ -4019,6 +4139,9 @@
   </data>
   <data name="Text_67e752c9b009" xml:space="preserve">
     <value>灼烙总督</value>
+  </data>
+  <data name="Text_67f4e34b5f94" xml:space="preserve">
+    <value>安装 LECE 客户端文件</value>
   </data>
   <data name="Text_67fdcd462dc5" xml:space="preserve">
     <value>“恢复存档”会在确认后替换进度。模组选择需单独恢复，且要求 Gateway 已停止。</value>
@@ -4041,6 +4164,9 @@
   <data name="Text_68342976d01d" xml:space="preserve">
     <value>请在上方粘贴物品文本。</value>
   </data>
+  <data name="Text_68448bff9f60" xml:space="preserve">
+    <value>LECE 运行时文件不完整。请在“设置”中重新安装或验证 LECE。</value>
+  </data>
   <data name="Text_6853d7de9adb" xml:space="preserve">
     <value>两条固定词缀的概率（1/N）</value>
   </data>
@@ -4052,6 +4178,9 @@
   </data>
   <data name="Text_688ed737c588" xml:space="preserve">
     <value>正在启动服务</value>
+  </data>
+  <data name="Text_689dda5ad7d3" xml:space="preserve">
+    <value>发行版 {0} 缺少 {1} 的 SHA-256 校验值；未安装任何内容。</value>
   </data>
   <data name="Text_68a30385dbf5" xml:space="preserve">
     <value>每种配色方案都支持“浅色”“深色”和“跟随系统”。</value>
@@ -4296,6 +4425,9 @@
   <data name="Text_7034e1d32ac5" xml:space="preserve">
     <value>创建 LocalExile 账号</value>
   </data>
+  <data name="Text_703d7ca16cde" xml:space="preserve">
+    <value>Game.patched.exe 检查失败：{0}</value>
+  </data>
   <data name="Text_7041902da299" xml:space="preserve">
     <value>设置采集</value>
   </data>
@@ -4416,8 +4548,14 @@
   <data name="Text_735beee2e390" xml:space="preserve">
     <value>最小值</value>
   </data>
+  <data name="Text_7361e548af05" xml:space="preserve">
+    <value>正在下载 LECE {0}…</value>
+  </data>
   <data name="Text_736ecab62973" xml:space="preserve">
     <value>金钥匙</value>
+  </data>
+  <data name="Text_737e5bdfa710" xml:space="preserve">
+    <value>已安装的模组包含 datPatches，但自动构建 .merged-cache 需要 Steam 的 Bundles2/ 或已解包的 Client/Data/*.datc64 数据表。</value>
   </data>
   <data name="Text_738060ca8527" xml:space="preserve">
     <value>只要有 LocalExile 登录、Gateway 或账号服务进程在运行，账号就只能查看、不能更改。请停止这些服务并关闭游戏，然后刷新。未做任何更改。</value>
@@ -4473,8 +4611,14 @@
   <data name="Text_750af77aa42e" xml:space="preserve">
     <value>使用中</value>
   </data>
+  <data name="Text_7528568ac56b" xml:space="preserve">
+    <value>无法生成已启用模组的游戏数据，因此它们在游戏中可能缺失或显示错误：{0}</value>
+  </data>
   <data name="Text_75304cf77db0" xml:space="preserve">
     <value>全部</value>
+  </data>
+  <data name="Text_7564fc0c0253" xml:space="preserve">
+    <value>导入 dist 文件夹…</value>
   </data>
   <data name="Text_758f487fe8e9" xml:space="preserve">
     <value>背包</value>
@@ -4556,6 +4700,9 @@
   </data>
   <data name="Text_77a53d9641e6" xml:space="preserve">
     <value>从列表中移除</value>
+  </data>
+  <data name="Text_77c0896ef9ee" xml:space="preserve">
+    <value>底层访问</value>
   </data>
   <data name="Text_77dc2a655f8e" xml:space="preserve">
     <value>花朵</value>
@@ -4673,6 +4820,9 @@
   </data>
   <data name="Text_7ad35008821d" xml:space="preserve">
     <value>添加已有的文件夹…</value>
+  </data>
+  <data name="Text_7ad6ac9abffb" xml:space="preserve">
+    <value>Waypoint 无法读取文件 {0}。</value>
   </data>
   <data name="Text_7af959bccf93" xml:space="preserve">
     <value>获取 SDK</value>
@@ -4809,6 +4959,9 @@
   <data name="Text_7e1b0d5641f2" xml:space="preserve">
     <value>账号</value>
   </data>
+  <data name="Text_7e2375968a29" xml:space="preserve">
+    <value>无法在链接的 Client 文件夹中修改 LECE。</value>
+  </data>
   <data name="Text_7e345470de24" xml:space="preserve">
     <value>Patch</value>
   </data>
@@ -4869,6 +5022,9 @@
   <data name="Text_7f8ba52ba5d8" xml:space="preserve">
     <value>可直接游玩的发行版（推荐）</value>
   </data>
+  <data name="Text_7fc4ec9a335c" xml:space="preserve">
+    <value>LECE 压缩包中的文件数量超过 {0} 个。</value>
+  </data>
   <data name="Text_7fd994d683da" xml:space="preserve">
     <value>搜索分支名称、PR 标题、作者或提交哈希</value>
   </data>
@@ -4886,6 +5042,9 @@
   </data>
   <data name="Text_8084a51b3c64" xml:space="preserve">
     <value>力量</value>
+  </data>
+  <data name="Text_8086639ebb70" xml:space="preserve">
+    <value>正在 GitHub 上检查最新的 LECE 版本…</value>
   </data>
   <data name="Text_808fc010f815" xml:space="preserve">
     <value>{0}：{1}（备份时）</value>
@@ -5088,6 +5247,9 @@
   <data name="Text_85a70742a28e" xml:space="preserve">
     <value>删除已保存的物品</value>
   </data>
+  <data name="Text_85b724593964" xml:space="preserve">
+    <value>这将删除 LocalExile.ClientHost.dll、version.dll 和 Client/nativemods-host/，并在应用了导入表补丁时还原 Game.patched.exe。原版 Game.exe 永远不会被修改。</value>
+  </data>
   <data name="Text_86166dd1d685" xml:space="preserve">
     <value>带上我的角色…</value>
   </data>
@@ -5127,6 +5289,9 @@
   <data name="Text_87675db83a32" xml:space="preserve">
     <value>材料</value>
   </data>
+  <data name="Text_87800e29c299" xml:space="preserve">
+    <value>LECE 在“设置”中已启用，但尚未安装扩展。请在“设置”中安装它或关闭 LECE。</value>
+  </data>
   <data name="Text_8787fab8d301" xml:space="preserve">
     <value>只有发布的 AppImage 能自行更新</value>
   </data>
@@ -5135,6 +5300,9 @@
   </data>
   <data name="Text_87bb59ba2f92" xml:space="preserve">
     <value>工作区</value>
+  </data>
+  <data name="Text_87dcccf60678" xml:space="preserve">
+    <value>此模组请求直接内存/钩子访问权限（RawAccess）：{0}</value>
   </data>
   <data name="Text_87df6810fe11" xml:space="preserve">
     <value>时间窗口内的总耗时除以调用次数</value>
@@ -5235,6 +5403,9 @@
   <data name="Text_8a05d3c65b24" xml:space="preserve">
     <value>双击命令可将其填入输入行。</value>
   </data>
+  <data name="Text_8a0ae6445e3d" xml:space="preserve">
+    <value>已安装 v{0}（需要注意） · {1}</value>
+  </data>
   <data name="Text_8a12ed1c823b" xml:space="preserve">
     <value>这个副本不是来自 Steam 的客户端，因此 Steam 无法完成它。</value>
   </data>
@@ -5330,6 +5501,9 @@
   </data>
   <data name="Text_8c59f41492c9" xml:space="preserve">
     <value>额外地图掉落</value>
+  </data>
+  <data name="Text_8c767879fec5" xml:space="preserve">
+    <value>更新 LECE 缓存</value>
   </data>
   <data name="Text_8c9e70a32535" xml:space="preserve">
     <value>打开迷宫布局</value>
@@ -5635,6 +5809,9 @@
   <data name="Text_94e14eed87ef" xml:space="preserve">
     <value>客户端（PID {0}）已关闭</value>
   </data>
+  <data name="Text_94f14913db82" xml:space="preserve">
+    <value>更改 LECE 前请先关闭 Path of Exile。</value>
+  </data>
   <data name="Text_94fac69c8653" xml:space="preserve">
     <value>让 LocalExile 使用独立的游戏设置</value>
   </data>
@@ -5913,6 +6090,9 @@
   <data name="Text_9b1120c28631" xml:space="preserve">
     <value>日志文件夹</value>
   </data>
+  <data name="Text_9b252a463c86" xml:space="preserve">
+    <value>{0} 仍在运行。请先等待其完成。</value>
+  </data>
   <data name="Text_9b41ba20b8a3" xml:space="preserve">
     <value>未加载</value>
   </data>
@@ -6030,6 +6210,9 @@
   <data name="Text_9da9ae7b30ae" xml:space="preserve">
     <value>没有词缀的文本与此相符</value>
   </data>
+  <data name="Text_9db6f201687e" xml:space="preserve">
+    <value>此文件夹中的 Client 是指向其他文件夹的链接；LECE 需要本地 Client 副本。</value>
+  </data>
   <data name="Text_9dc3902589e5" xml:space="preserve">
     <value>设置已保存。各项设置均标有生效时间。</value>
   </data>
@@ -6071,6 +6254,9 @@
   </data>
   <data name="Text_9ecdfa3146b3" xml:space="preserve">
     <value>自然与元素</value>
+  </data>
+  <data name="Text_9ee910e05717" xml:space="preserve">
+    <value>启用 LECE 客户端扩展（可选）</value>
   </data>
   <data name="Text_9ee98bd65288" xml:space="preserve">
     <value>{0} 是为独立联赛制作的，这类联赛的角色和奖励不会进入 Standard。无法在最终通向 Standard 的联赛中启用它。</value>
@@ -6165,6 +6351,9 @@
   <data name="Text_a1ac9a887b35" xml:space="preserve">
     <value>正在验证每个必需监听端口的归属。</value>
   </data>
+  <data name="Text_a1f461ca3723" xml:space="preserve">
+    <value>安装 LECE</value>
+  </data>
   <data name="Text_a20471ca67eb" xml:space="preserve">
     <value>LocalExile {0} 需要 Path of Exile {1} 客户端，而这台电脑上只有 {2}。更新后，在你拥有 {1} 客户端之前将无法游戏。</value>
   </data>
@@ -6215,6 +6404,9 @@
   </data>
   <data name="Text_a388bd2d373c" xml:space="preserve">
     <value>未提交的更改</value>
+  </data>
+  <data name="Text_a390769fcc7b" xml:space="preserve">
+    <value>可逆地修补 Client/Game.patched.exe 的导入表（仅限源码检出安装）。</value>
   </data>
   <data name="Text_a390f2eec6ba" xml:space="preserve">
     <value>{0} 现已完整，并保留在此文件夹中。</value>
@@ -6306,11 +6498,17 @@
   <data name="Text_a52389334d06" xml:space="preserve">
     <value>庄园之心出现率</value>
   </data>
+  <data name="Text_a529a420d4c9" xml:space="preserve">
+    <value>{0} 需要 LECE（LocalExile 客户端扩展）。请先在“设置”中安装并启用 LECE。</value>
+  </data>
   <data name="Text_a52a8ef55340" xml:space="preserve">
     <value>切换到 #{0}</value>
   </data>
   <data name="Text_a540e34f130b" xml:space="preserve">
     <value>区域：{0}（{1}）</value>
+  </data>
+  <data name="Text_a547e176cef7" xml:space="preserve">
+    <value>{0} 的 SHA-256 校验不匹配；未安装任何内容。</value>
   </data>
   <data name="Text_a549da446e61" xml:space="preserve">
     <value>创建联赛</value>
@@ -6339,6 +6537,9 @@
   <data name="Text_a5d33bfa99ab" xml:space="preserve">
     <value>回收</value>
   </data>
+  <data name="Text_a5da29bb1343" xml:space="preserve">
+    <value>正在下载 LECE {0}（{1:P0}）…</value>
+  </data>
   <data name="Text_a5eeb9656c5c" xml:space="preserve">
     <value>正在为此源码副本准备本地账号服务。</value>
   </data>
@@ -6359,6 +6560,9 @@
   </data>
   <data name="Text_a63d0dedb7bb" xml:space="preserve">
     <value>游戏内：/mod_{0} {1} · /mod_reload {2}</value>
+  </data>
+  <data name="Text_a63d13fd9270" xml:space="preserve">
+    <value>已为 {0} 部署 LECE 客户端文件。</value>
   </data>
   <data name="Text_a64988aa2c93" xml:space="preserve">
     <value>分支</value>
@@ -6552,6 +6756,9 @@
   <data name="Text_abb39b8adf1f" xml:space="preserve">
     <value>诊断报告</value>
   </data>
+  <data name="Text_abd5f06f5144" xml:space="preserve">
+    <value>从 GitHub 安装 / 更新</value>
+  </data>
   <data name="Text_abe6ba498754" xml:space="preserve">
     <value>3.  查找你的游戏客户端，或让你手动指定</value>
   </data>
@@ -6587,6 +6794,9 @@
   </data>
   <data name="Text_acb4bce11dae" xml:space="preserve">
     <value>正在进行工作区操作。</value>
+  </data>
+  <data name="Text_acd55603f697" xml:space="preserve">
+    <value>选择 LECE dist/win-x64 文件夹</value>
   </data>
   <data name="Text_ad050d3449ef" xml:space="preserve">
     <value>已跟踪文件有修改</value>
@@ -6678,6 +6888,9 @@
   <data name="Text_af0303342a01" xml:space="preserve">
     <value>打开页面</value>
   </data>
+  <data name="Text_af077f654c73" xml:space="preserve">
+    <value>Waypoint 无法读取文件夹 {0}。</value>
+  </data>
   <data name="Text_af20391b2b63" xml:space="preserve">
     <value>游戏正在运行：“开始游戏”会将其关闭并重新启动；服务器保持运行。</value>
   </data>
@@ -6701,6 +6914,9 @@
   </data>
   <data name="Text_afe3c1947d3b" xml:space="preserve">
     <value>联赛</value>
+  </data>
+  <data name="Text_b006f64653aa" xml:space="preserve">
+    <value>导入本地 zip…</value>
   </data>
   <data name="Text_b00ef4aaae35" xml:space="preserve">
     <value>{0} 中的副本包含你自己对 LocalExile 代码的更改，因此其中的角色可能不适用于此发布版。</value>
@@ -6816,6 +7032,9 @@
   <data name="Text_b2d54e04976a" xml:space="preserve">
     <value>客户端准备完成。</value>
   </data>
+  <data name="Text_b2d6a5d10ed6" xml:space="preserve">
+    <value>LECE 在“设置”中当前处于关闭状态。你仍可现在安装该模组，稍后在“设置”中启用 LECE。</value>
+  </data>
   <data name="Text_b2feff991def" xml:space="preserve">
     <value>使用你的 LocalExile 账号登录：在“电邮”（Email）字段中填写账号名称。关闭游戏会停止服务器。</value>
   </data>
@@ -6855,6 +7074,9 @@
   <data name="Text_b3f952e8b678" xml:space="preserve">
     <value>戒指</value>
   </data>
+  <data name="Text_b41ab46bc5b4" xml:space="preserve">
+    <value>默认关闭。为 PoE 3.29.3c/3.29.3d 加载客户端 LECE 覆盖层和插件，且不修改原版 Game.exe 或游戏资源包。</value>
+  </data>
   <data name="Text_b43c089ad433" xml:space="preserve">
     <value>在发行版中找不到 LocalExile {0}。</value>
   </data>
@@ -6893,6 +7115,9 @@
   </data>
   <data name="Text_b5022456bffb" xml:space="preserve">
     <value>滚动到每一条新行</value>
+  </data>
+  <data name="Text_b56248bed490" xml:space="preserve">
+    <value>{0} 需要 LECE（LocalExile 客户端扩展），但它在“设置”中当前处于关闭状态。是否立即启用 LECE？</value>
   </data>
   <data name="Text_b577118ab9ed" xml:space="preserve">
     <value>限同类传奇装备的词缀</value>
@@ -6990,6 +7215,9 @@
   <data name="Text_b808698f20e7" xml:space="preserve">
     <value>没有进行切换。</value>
   </data>
+  <data name="Text_b80cbaae4969" xml:space="preserve">
+    <value>LECE 下载大小超过 256 MB 限制。</value>
+  </data>
   <data name="Text_b81f380dbda0" xml:space="preserve">
     <value>正在使用的游戏客户端切换到另一个版本的过程尚未完成。请先完成这次切换。</value>
   </data>
@@ -7040,6 +7268,9 @@
   </data>
   <data name="Text_b8f92dd32433" xml:space="preserve">
     <value>以“{1}”模式创建“{0}”？{2} 现有赛季和存档会保留。</value>
+  </data>
+  <data name="Text_b8fc6d11809c" xml:space="preserve">
+    <value>在 GitHub 上未找到 LECE 发行版（{0}）。</value>
   </data>
   <data name="Text_b9289f13fa7e" xml:space="preserve">
     <value>账号名（3–32 个字母、数字、_ 或 -）</value>
@@ -7103,6 +7334,9 @@
   </data>
   <data name="Text_bad2b893e5a4" xml:space="preserve">
     <value>赛季</value>
+  </data>
+  <data name="Text_bad5657579d9" xml:space="preserve">
+    <value>无法对 Game.patched.exe 应用 .nmimp 补丁：{0}</value>
   </data>
   <data name="Text_bae1e8710ff4" xml:space="preserve">
     <value>请保持必需的玩法模块组启用。这些模块未声明可以单独禁用。</value>
@@ -7206,6 +7440,9 @@
   <data name="Text_bd44702b0d22" xml:space="preserve">
     <value>链接：正在使用的文件夹会从此客户端所在的文件夹运行游戏。不复制任何内容，那边的更改也会影响这里。</value>
   </data>
+  <data name="Text_bd6efebc21c0" xml:space="preserve">
+    <value>LECE（LocalExile 客户端扩展）</value>
+  </data>
   <data name="Text_bd72c01ccb05" xml:space="preserve">
     <value>无法读取你的存档。未做任何更改。</value>
   </data>
@@ -7217,6 +7454,9 @@
   </data>
   <data name="Text_bd86b64d0ec4" xml:space="preserve">
     <value>传奇腰带的特殊效果。</value>
+  </data>
+  <data name="Text_bd9ef81d5863" xml:space="preserve">
+    <value>LECE 压缩包包含不安全的路径：{0}。</value>
   </data>
   <data name="Text_bda1ff0862ad" xml:space="preserve">
     <value>可获得此效果的物品</value>
@@ -7265,6 +7505,9 @@
   </data>
   <data name="Text_bf0983d8b412" xml:space="preserve">
     <value>已跟踪文件无修改</value>
+  </data>
+  <data name="Text_bf79e7f0c6d3" xml:space="preserve">
+    <value>缺少 Client/version.dll。请重新安装 LECE。</value>
   </data>
   <data name="Text_bfc5b531a3b4" xml:space="preserve">
     <value>限时挑战</value>
@@ -7410,6 +7653,9 @@
   <data name="Text_c35c701a7673" xml:space="preserve">
     <value>在 Waypoint 中，此模块始终使用同一个图标。</value>
   </data>
+  <data name="Text_c3694fc8f910" xml:space="preserve">
+    <value>卸载 LECE？</value>
+  </data>
   <data name="Text_c36d819e7bc6" xml:space="preserve">
     <value>使用</value>
   </data>
@@ -7446,6 +7692,9 @@
   <data name="Text_c4ba5e396f03" xml:space="preserve">
     <value>模组更改前自动备份存档</value>
   </data>
+  <data name="Text_c4c57268bc7d" xml:space="preserve">
+    <value>{0} 需要 LECE（LocalExile 客户端扩展），但它在“设置”中当前处于关闭状态。请先在“设置”中启用 LECE。</value>
+  </data>
   <data name="Text_c4f598c6c316" xml:space="preserve">
     <value>第 2 步，共 2 步 · 模块与确认</value>
   </data>
@@ -7478,6 +7727,9 @@
   </data>
   <data name="Text_c5bb39f523b4" xml:space="preserve">
     <value>正在安装 Frida…</value>
+  </data>
+  <data name="Text_c5fd97d15d72" xml:space="preserve">
+    <value>已安装 LECE {0}（{1}）。</value>
   </data>
   <data name="Text_c614098d531e" xml:space="preserve">
     <value>让 Waypoint 工具无需客户端控制桥也能与游戏交互，例如把制作的物品发给角色。</value>
@@ -7524,6 +7776,9 @@ Gateway 最近报告的事件。打开 Gateway 输出查看详情。</value>
   </data>
   <data name="Text_c70b1b11d134" xml:space="preserve">
     <value>工艺（工艺台）</value>
+  </data>
+  <data name="Text_c71204b67565" xml:space="preserve">
+    <value>缺少 Client/Game.patched.exe。请先准备游戏客户端。</value>
   </data>
   <data name="Text_c71631b07e40" xml:space="preserve">
     <value>原地更新</value>
@@ -7614,6 +7869,9 @@ Gateway 最近报告的事件。打开 Gateway 输出查看详情。</value>
   </data>
   <data name="Text_c8d3fc567bbc" xml:space="preserve">
     <value>守卫</value>
+  </data>
+  <data name="Text_c8d67f255915" xml:space="preserve">
+    <value>仅卸载扩展器</value>
   </data>
   <data name="Text_c8d6b52dde33" xml:space="preserve">
     <value>T{0} · 等级 {1}</value>
@@ -7791,6 +8049,9 @@ Gateway 最近报告的事件。打开 Gateway 输出查看详情。</value>
   <data name="Text_cd55a9d95751" xml:space="preserve">
     <value>{0} · {1}</value>
   </data>
+  <data name="Text_cd6e8b455ec6" xml:space="preserve">
+    <value>客户端版本未知</value>
+  </data>
   <data name="Text_cd77503a4522" xml:space="preserve">
     <value>命令已复制到剪贴板，但它有 {0} 个字符，而游戏聊天框最多只能输入 {1} 个。请改用“发放物品”。</value>
   </data>
@@ -7811,6 +8072,9 @@ Gateway 最近报告的事件。打开 Gateway 输出查看详情。</value>
   </data>
   <data name="Text_ce29b7f85b9e" xml:space="preserve">
     <value>已是最新</value>
+  </data>
+  <data name="Text_ce42b2b444ae" xml:space="preserve">
+    <value>正在安装 LECE {0}…</value>
   </data>
   <data name="Text_ce6e37f200be" xml:space="preserve">
     <value>正在生成地图 …</value>
@@ -7835,6 +8099,9 @@ Gateway 最近报告的事件。打开 Gateway 输出查看详情。</value>
   </data>
   <data name="Text_cf051d46df67" xml:space="preserve">
     <value>游戏数据尚未提取（第 7 步）</value>
+  </data>
+  <data name="Text_cf3b204a9fd5" xml:space="preserve">
+    <value>Client/nativemods-host/addresses/ 中缺少地址库文件。</value>
   </data>
   <data name="Text_cf47dcf7cadf" xml:space="preserve">
     <value>此版本管理的内容</value>
@@ -7974,6 +8241,9 @@ Gateway 最近报告的事件。打开 Gateway 输出查看详情。</value>
   <data name="Text_d3b65b039981" xml:space="preserve">
     <value>{0} 尚未构建：请先启动一次服务器（live.ps1 会构建它）</value>
   </data>
+  <data name="Text_d3be01662f19" xml:space="preserve">
+    <value>解压后的 LECE 套件大小超过 512 MB 限制。</value>
+  </data>
   <data name="Text_d3c3517c3d57" xml:space="preserve">
     <value>此处已安装 LocalExile {0}。</value>
   </data>
@@ -7982,6 +8252,9 @@ Gateway 最近报告的事件。打开 Gateway 输出查看详情。</value>
   </data>
   <data name="Text_d40afb35e5e4" xml:space="preserve">
     <value>属于此联赛自身的模块组。停用前会先询问。</value>
+  </data>
+  <data name="Text_d40fa4bb924b" xml:space="preserve">
+    <value>切换到代理模式前还原 Game.patched.exe 失败：{0}</value>
   </data>
   <data name="Text_d43f97686636" xml:space="preserve">
     <value>所选模式：{0}</value>
@@ -8045,6 +8318,9 @@ Gateway 最近报告的事件。打开 Gateway 输出查看详情。</value>
   </data>
   <data name="Text_d5e4a3eb71f6" xml:space="preserve">
     <value>无耗时数据：{0}</value>
+  </data>
+  <data name="Text_d5f5e6f16bf5" xml:space="preserve">
+    <value>此模组请求 RawAccess 权限，需要明确确认。</value>
   </data>
   <data name="Text_d60a318dd8a0" xml:space="preserve">
     <value>交换</value>
@@ -8184,6 +8460,9 @@ Gateway 最近报告的事件。打开 Gateway 输出查看详情。</value>
   <data name="Text_d92649c8a743" xml:space="preserve">
     <value>（无区域）</value>
   </data>
+  <data name="Text_d934134d22a7" xml:space="preserve">
+    <value>选择 LECE 发行版压缩包 (.zip)</value>
+  </data>
   <data name="Text_d94343f8f050" xml:space="preserve">
     <value>仍然更新</value>
   </data>
@@ -8228,6 +8507,9 @@ Gateway 最近报告的事件。打开 Gateway 输出查看详情。</value>
   </data>
   <data name="Text_db03e3055c5a" xml:space="preserve">
     <value>工作区页面</value>
+  </data>
+  <data name="Text_db122dc40c94" xml:space="preserve">
+    <value>读取此客户端的数据表需要 Node.js，但未找到。请安装 Node.js 或在设置中选择它。</value>
   </data>
   <data name="Text_db13497649fa" xml:space="preserve">
     <value>正在为此源码副本创建专用 Python 环境。</value>
@@ -8337,11 +8619,17 @@ Gateway 最近报告的事件。打开 Gateway 输出查看详情。</value>
   <data name="Text_ddc95fd087c9" xml:space="preserve">
     <value>使用 LocalExile 的 Auth 和 Patch 工具准备现有的客户端副本。现有密钥会保留。会创建缺失的密钥和 Game.patched.exe，并将该副本的网关列表设为 localhost。绝不会覆盖已有的已准备可执行文件。</value>
   </data>
+  <data name="Text_ddcaf13eaf4f" xml:space="preserve">
+    <value>包含 LECE 客户端内容。在“设置”中启用 LECE 以获得完整客户端功能。</value>
+  </data>
   <data name="Text_ddeb42b088c7" xml:space="preserve">
     <value>Steam 上有 {0}。</value>
   </data>
   <data name="Text_ddf65dfc3807" xml:space="preserve">
     <value>还没有备份。使用“立即备份”保存当前进度的副本。</value>
+  </data>
+  <data name="Text_de145e0ca17d" xml:space="preserve">
+    <value>需要 LECE（LocalExile 客户端扩展）。请在“设置”中安装并启用。</value>
   </data>
   <data name="Text_de14787d0553" xml:space="preserve">
     <value>地图的神圣庄园成为庄园之心的基础概率（百分比），随后应用 map_harvest_chance_for_oshabi_+%。3.13 将其描述为极其罕见，未公布具体数值。</value>
@@ -8394,6 +8682,9 @@ Gateway 最近报告的事件。打开 Gateway 输出查看详情。</value>
   <data name="Text_df59cd0e567a" xml:space="preserve">
     <value>此源码副本早于启动器钩子，因此其 Gateway 无法列出命令：请拉取服务器的 main 分支。</value>
   </data>
+  <data name="Text_df6935185e64" xml:space="preserve">
+    <value>所选 LECE 套件缺少代理模式所需的 version.dll。</value>
+  </data>
   <data name="Text_dfa5992a4fd0" xml:space="preserve">
     <value>检查依赖项</value>
   </data>
@@ -8427,6 +8718,9 @@ Gateway 最近报告的事件。打开 Gateway 输出查看详情。</value>
   <data name="Text_e020e3c67bd0" xml:space="preserve">
     <value>发布版</value>
   </data>
+  <data name="Text_e0235d76ddbf" xml:space="preserve">
+    <value>代理（version.dll）</value>
+  </data>
   <data name="Text_e0283282bcfd" xml:space="preserve">
     <value>请输入 1–2000 个字符的描述。</value>
   </data>
@@ -8459,6 +8753,9 @@ Gateway 最近报告的事件。打开 Gateway 输出查看详情。</value>
   </data>
   <data name="Text_e0f52bc19754" xml:space="preserve">
     <value>Client\ 中既没有 Content.ggpk（独立版），也没有 Bundles2\_.index.bin（Steam）</value>
+  </data>
+  <data name="Text_e0fe54da84af" xml:space="preserve">
+    <value>LECE 偏好设置已保存。</value>
   </data>
   <data name="Text_e10d850954a8" xml:space="preserve">
     <value>玫瑰</value>
@@ -8785,6 +9082,9 @@ Gateway 最近报告的事件。打开 Gateway 输出查看详情。</value>
   <data name="Text_e984e8f6d556" xml:space="preserve">
     <value>此赛季拥有独立的角色和仓库，不会迁移至 Standard。</value>
   </data>
+  <data name="Text_e9942a60b429" xml:space="preserve">
+    <value>发行版安装不支持导入表补丁（.nmimp）模式，因为 LocalExile.exe 会检查 Game.patched.exe 的文件大小并将其重置。请改用代理（version.dll）模式。</value>
+  </data>
   <data name="Text_e9988a42ca34" xml:space="preserve">
     <value>Waypoint 找不到自身的可执行文件。</value>
   </data>
@@ -8865,6 +9165,9 @@ Gateway 最近报告的事件。打开 Gateway 输出查看详情。</value>
   </data>
   <data name="Text_eaee391f73bd" xml:space="preserve">
     <value>正在检查游戏客户端</value>
+  </data>
+  <data name="Text_eb010acd9b5b" xml:space="preserve">
+    <value>{0} 需要 LECE（LocalExile 客户端扩展），但它不支持客户端版本 {1}（支持：3.29.3c、3.29.3d）。</value>
   </data>
   <data name="Text_eb1a70e39274" xml:space="preserve">
     <value>放弃更改</value>
@@ -8995,6 +9298,9 @@ Gateway 最近报告的事件。打开 Gateway 输出查看详情。</value>
   <data name="Text_ee9b6f783cc6" xml:space="preserve">
     <value>监视进程正在运行，但 Gateway 没有运行中的子进程。请打开 Gateway 输出查看构建错误。</value>
   </data>
+  <data name="Text_eea2745e2867" xml:space="preserve">
+    <value>验证</value>
+  </data>
   <data name="Text_eeaf3fc78d1a" xml:space="preserve">
     <value>请等待当前操作完成后再更改这些选项。</value>
   </data>
@@ -9051,6 +9357,9 @@ Gateway 最近报告的事件。打开 Gateway 输出查看详情。</value>
   </data>
   <data name="Text_ef7e1ae10439" xml:space="preserve">
     <value>构建失败 / 等待中</value>
+  </data>
+  <data name="Text_ef8025a349fb" xml:space="preserve">
+    <value>LECE 压缩包中没有文件。</value>
   </data>
   <data name="Text_ef93bf3045a7" xml:space="preserve">
     <value>已换用全新存档。</value>
@@ -9124,6 +9433,9 @@ Gateway 最近报告的事件。打开 Gateway 输出查看详情。</value>
   <data name="Text_f1b7505afa5c" xml:space="preserve">
     <value>社交</value>
   </data>
+  <data name="Text_f1bc0e918f2d" xml:space="preserve">
+    <value>LECE 已启用（{0}）。</value>
+  </data>
   <data name="Text_f1fd5ed417a0" xml:space="preserve">
     <value>MB，工作集</value>
   </data>
@@ -9195,6 +9507,9 @@ Gateway 最近报告的事件。打开 Gateway 输出查看详情。</value>
   <data name="Text_f2d1dab08310" xml:space="preserve">
     <value>NPC</value>
   </data>
+  <data name="Text_f2efb785f377" xml:space="preserve">
+    <value>此模组通过覆盖层替换 {0} 个原版游戏路径。</value>
+  </data>
   <data name="Text_f2faba4b22de" xml:space="preserve">
     <value>模组、模块和赛季</value>
   </data>
@@ -9212,6 +9527,9 @@ Gateway 最近报告的事件。打开 Gateway 输出查看详情。</value>
   </data>
   <data name="Text_f34ba9fc922c" xml:space="preserve">
     <value>随机名称</value>
+  </data>
+  <data name="Text_f359f6903ef7" xml:space="preserve">
+    <value>发行版安装不支持导入表补丁（.nmimp）模式，因为 LocalExile.exe 会检查 Game.patched.exe 的文件大小并将其重置。请切换到代理（version.dll）模式。</value>
   </data>
   <data name="Text_f38938ee1db3" xml:space="preserve">
     <value>更改影响使用此模块的所有赛季。</value>
@@ -9246,6 +9564,9 @@ Gateway 最近报告的事件。打开 Gateway 输出查看详情。</value>
   </data>
   <data name="Text_f4bfa9a07c59" xml:space="preserve">
     <value>此操作会使用 npm ci 在 Tools/ooz 中安装源码副本锁定版本的 Node 依赖项。不会全局安装任何软件。必须先安装 Node.js。</value>
+  </data>
+  <data name="Text_f4cad1a9af76" xml:space="preserve">
+    <value>发行版安装不支持导入表补丁（.nmimp）模式，因为 LocalExile.exe 会检查 Game.patched.exe 的文件大小并将其重置。请在设置中切换到代理（version.dll）模式。</value>
   </data>
   <data name="Text_f4ccae29e1bb" xml:space="preserve">
     <value>运行中</value>
@@ -9400,6 +9721,9 @@ Gateway 最近报告的事件。打开 Gateway 输出查看详情。</value>
   <data name="Text_f8f49a355205" xml:space="preserve">
     <value>名称须为 3–32 个字母、数字、_ 或 -</value>
   </data>
+  <data name="Text_f8fdc6337b21" xml:space="preserve">
+    <value>{0} 需要 LECE</value>
+  </data>
   <data name="Text_f902df3c3516" xml:space="preserve">
     <value>{0} → {1}</value>
   </data>
@@ -9534,6 +9858,9 @@ Gateway 最近报告的事件。打开 Gateway 输出查看详情。</value>
   </data>
   <data name="Text_fb62fe2ae6b2" xml:space="preserve">
     <value>{0}：{1}</value>
+  </data>
+  <data name="Text_fb6975e1d958" xml:space="preserve">
+    <value>已安装 v{0}（已禁用） · {1}</value>
   </data>
   <data name="Text_fb7099ad8e81" xml:space="preserve">
     <value>再次检查</value>

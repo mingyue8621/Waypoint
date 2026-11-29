@@ -180,7 +180,7 @@ static class SetupChecks
         check(plan.Keys is null && !plan.Files.Any(f => f.Target.EndsWith("Game.patched.exe", StringComparison.Ordinal)), "a checkout's own keys stay, and the executable patched for other keys does not come");
     }
 
-    static void Link(string link, string target)
+    internal static void Link(string link, string target)
     {
         if (!OperatingSystem.IsWindows()) { Directory.CreateSymbolicLink(link, target); return; }
         var info = new ProcessStartInfo("cmd.exe") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };

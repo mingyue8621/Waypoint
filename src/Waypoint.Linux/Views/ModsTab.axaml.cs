@@ -34,6 +34,7 @@ partial class ModsTab : UserControl
     ModSettingsForm? _form;
     SettingsEditor? _settingsEditor;
     ModJob? _pageJob;
+    Task<bool>? _ensuringLece;
     readonly Dictionary<string, Func<object?>> _inputs = new(StringComparer.Ordinal);
 
     /// <summary>Gateway log: the window opens the Logs section on that source.</summary>
@@ -56,6 +57,7 @@ partial class ModsTab : UserControl
         shared.Workspace.Changed += () => Dispatcher.UIThread.Post(Render);
         _browser.JobsChanged += () => Dispatcher.UIThread.Post(Render);
         _browser.IconsChanged += () => Dispatcher.UIThread.Post(Render);
+        NativeModsLaunch.StateChanged += () => Dispatcher.UIThread.Post(Render);
         shared.LiveRunning += running => Dispatcher.UIThread.Post(() =>
         {
             _busy = running;
@@ -104,7 +106,7 @@ partial class ModsTab : UserControl
             notice = L.Text("Could not inspect mods: ") + ex.Message;
         }
         if (state is not null && supported && !state.ModEnvironment!.Enabled) notice = L.Text("Mods off in launch profile (Game_MODS=0)");
-        notice = string.Join("\n", new[] { ModsText.MayNotLoadNotice(), notice, ModsText.ChoicesNotice(state), _browser.RestartNotice(state) }.Where(s => s.Length > 0));
+        notice = string.Join("\n", new[] { ModsText.MayNotLoadNotice(), notice, ModsText.NativeModsNotice(_entries, _browser.NativeModsEnabled, _browser.NativeModsWarning), ModsText.ChoicesNotice(state), _browser.RestartNotice(state) }.Where(s => s.Length > 0));
         if (Repo.LegacyReleaseMods) notice = L.Text("This release does not declare compatibility with downloadable mods. Use a current source checkout to install or update mods.");
         Notice.Text = notice;
         Notice.IsVisible = notice.Length > 0;
@@ -131,7 +133,8 @@ partial class ModsTab : UserControl
     {
         string text = (Search.Text ?? "").Trim();
         var failures = GatewayMods.LoadErrors(State);
-        var rows = ModSorting.Sort(_entries.Select(e => new InstalledRow(e, _offers.GetValueOrDefault(e.Id)) { Job = _browser.Job(e.Id), LoadError = failures.GetValueOrDefault(e.Id, "") })
+        bool nativeDisabled = !_browser.NativeModsEnabled;
+        var rows = ModSorting.Sort(_entries.Select(e => new InstalledRow(e, _offers.GetValueOrDefault(e.Id)) { Job = _browser.Job(e.Id), LoadError = failures.GetValueOrDefault(e.Id, ""), NativeModsDisabled = nativeDisabled })
             .Where(r => r.SearchText.Contains(text, StringComparison.OrdinalIgnoreCase)), _sort, _descending).ToList();
         ShowHeadings();
         int updates = _entries.Count(e => _offers.GetValueOrDefault(e.Id)?.Offer == ModOffer.Update);
@@ -243,6 +246,10 @@ partial class ModsTab : UserControl
         try
         {
             if (entry.Fingerprint.Length == 0) throw new InvalidOperationException(L.Text("Build or install this mod first; its binary manifest is missing."));
+            if (enabled && entry.NativeClient?.Required == true && !_browser.IsLeceReady)
+            {
+                if (!await EnsureLeceForModAsync(entry.Id, entry.DisplayTitle)) { Render(); return; }
+            }
             if (!await _browser.SetEnabledAsync(entry, enabled))
                 Dialog.Tell(Owner, DialogKind.Warning, entry.DisplayTitle, L.Text("A workspace operation is in progress."));
         }
@@ -351,9 +358,10 @@ partial class ModsTab : UserControl
         }
         if (!item.Source.IsOfficial && !Dialog.Ask(Owner, DialogKind.Warning, L.Text("Install from {0}", item.Source.Key), ModsText.Untrusted(item), L.Text("Install"), L.Text("Cancel"))) return;
         if (item.Incompatible && !Dialog.Ask(Owner, DialogKind.Warning, item.Title, ModBrowser.IncompatibleQuestion(), L.Text("Install"), L.Text("Cancel"))) return;
+        if (item.RequiresNativeMods && !_browser.IsLeceReady && !await EnsureLeceForModAsync(item.Listing.Id, item.Title)) return;
         try
         {
-            if (await _browser.InstallAsync(item) is { Ok: false }) ShowLog(true);
+            if (await _browser.InstallAsync(item, ConfirmNativeAudit, (name, report) => EnsureLeceForModAsync(item.Listing.Id, name, report)) is { Ok: false, Cancelled: false }) ShowLog(true);
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException
             or System.Text.Json.JsonException or TaskCanceledException)
@@ -376,12 +384,53 @@ partial class ModsTab : UserControl
         if (Owner is not { } owner || Ui.PickFolder(owner, L.Text("Choose a mod folder (with its mod.json)")) is not { } folder) return;
         try
         {
-            if (await _browser.InstallFolderAsync(folder) is { Ok: false }) ShowLog(true);
+            if (await _browser.InstallFolderAsync(folder, ConfirmNativeAudit, (name, report) => EnsureLeceForModAsync(name, name, report)) is { Ok: false, Cancelled: false }) ShowLog(true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException or System.Text.Json.JsonException)
         {
             Dialog.Tell(owner, DialogKind.Warning, L.Text("Mod not installed"), ex.Message);
         }
+    }
+
+    Task<bool> EnsureLeceForModAsync(string modId, string modTitle, Action<string>? progress = null)
+    {
+        if (_ensuringLece is { IsCompleted: false } inFlight) return inFlight;
+        return _ensuringLece = RunEnsureLeceAsync(modId, modTitle, progress);
+    }
+
+    async Task<bool> RunEnsureLeceAsync(string modId, string modTitle, Action<string>? progress)
+    {
+        try
+        {
+            async Task<bool> RunAsync(Action<string> report)
+            {
+                var (ready, error) = await NativeModsLaunch.EnsureExtenderReadyAsync(
+                    _shared,
+                    modTitle,
+                    (title, message, primary, cancel) => Dialog.Ask(Owner, DialogKind.Info, title, message, primary, cancel),
+                    report);
+                if (!ready && error is not null)
+                    Dialog.Tell(Owner, DialogKind.Warning, L.Text("LECE (LocalExile Client Extender)"), error);
+                Render();
+                return ready;
+            }
+
+            if (progress is not null) return await RunAsync(progress);
+            return await _browser.RunExtenderSetupAsync(modId, RunAsync);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or InvalidDataException
+            or InvalidOperationException or System.Text.Json.JsonException or TaskCanceledException)
+        {
+            Dialog.Tell(Owner, DialogKind.Warning, L.Text("LECE (LocalExile Client Extender)"), ex.Message);
+            Render();
+            return false;
+        }
+    }
+
+    bool ConfirmNativeAudit(LocalExile.Client.Waypoint.InstallAuditReport audit)
+    {
+        var (title, message, details) = ModsText.AuditPrompt(audit, _browser.NativeModsEnabled);
+        return Dialog.Ask(Owner, DialogKind.Warning, title, message, L.Text("Install"), L.Text("Cancel"), details: details, cancelByDefault: audit.RawAccessRequested);
     }
 
     // ---- The ⋮ menu's tools ----
