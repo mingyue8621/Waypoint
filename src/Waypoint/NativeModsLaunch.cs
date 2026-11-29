@@ -83,6 +83,9 @@ static class NativeModsLaunch
                 log?.Invoke($"[nativemods] activated {mode} entry point.");
             }
 
+            foreach (string failed in NativeModsClientStore.SyncClientHalves(root))
+                log?.Invoke($"[nativemods] could not turn a client half on or off: {failed}");
+
             string? warning = null;
             if (status.MergedCacheStale)
             {

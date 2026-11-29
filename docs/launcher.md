@@ -1729,6 +1729,8 @@ When a monitored server or the client stops, Waypoint checks the current workspa
   starts with the stock tables. The launch still goes ahead, with a warning in its output and on the Mods section that the
   mods' game data could not be built and why. An update whose `mod.json` no longer declares
   `nativeClient` moves the earlier `Client/Mods/<id>/` to `Mods/.replaced/` and drops it from the ledger and the cache.
+  Turning a mod off in My Mods (or `/mod_disable` in game, from the next launch) also turns its client half off: `enabled`
+  in `Client/Mods/<id>/mod.json`, with its `files/` set aside as `files.off/`.
 - **Launch environment:** When opted in, Waypoint passes `LECE_HOST_DIR`/`NATIVEMODS_HOST_DIR`, `LECE_ADDRESSES_DIR`/`NATIVEMODS_ADDRESSES_DIR`,
   `LECE_MODS_DIR`/`NATIVEMODS_MODS_DIR`, `LECE_LOG_PATH`/`NATIVEMODS_LOG_PATH` (converted to `Z:\...` on Linux/Proton) and `WINEDLLOVERRIDES=version=n,b`
   (in proxy mode) to `live.ps1` and `LocalExile.exe --json`. When opted out, those variables are stripped.

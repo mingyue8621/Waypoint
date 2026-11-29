@@ -307,6 +307,18 @@ static class NativeModsChecks
             && choicesAfterDeploy.TryGetValue("garden", out bool stayedOff) && !stayedOff && !File.Exists(rowMapPath),
             "Deploying dual-side client half does not overwrite Mods/Binaries/<id>/ or clobber an existing disabled choice in mod-state.txt");
 
+        // What LECE reads: "enabled" in the client half's own mod.json, and whether its files folder is there to mount.
+        string clientHalf = Path.Combine(checkout, "Client", "Mods", "garden");
+        bool ClientHalfOn()
+        {
+            using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(clientHalf, "mod.json")));
+            bool flag = !json.RootElement.TryGetProperty("enabled", out var e) || e.GetBoolean();
+            bool mounted = Directory.Exists(Path.Combine(clientHalf, "files")), aside = Directory.Exists(Path.Combine(clientHalf, "files.off"));
+            if (mounted == aside || flag != mounted) throw new InvalidDataException($"client half is half on: enabled={flag} files={mounted} files.off={aside}");
+            return flag;
+        }
+        check(!ClientHalfOn(), "The client half of a mod that is off is deployed off");
+
         // Enable mod -> builds Client/Mods/.merged-cache/content-row-map.json
         ModCatalog.WriteChoice(Path.Combine(checkout, "Mods", "Binaries"), "garden", enabled: true);
         var deployed = NativeModsClientStore.DeployClientHalf(pkgDir, checkout, enableOverride: true);
@@ -319,12 +331,20 @@ static class NativeModsChecks
         var disabledCache = NativeModsClientStore.OnModEnabledChanged(checkout, "garden", enabled: false);
         check(disabledCache is { Removed: true } && !File.Exists(rowMapPath),
             "Disabling a datPatches mod clears Client/Mods/.merged-cache/");
+        check(!ClientHalfOn(), "Turning a mod off turns its client half off");
 
         // Re-enabling rebuilds .merged-cache
         ModCatalog.WriteChoice(Path.Combine(checkout, "Mods", "Binaries"), "garden", enabled: true);
         var reenabledCache = NativeModsClientStore.OnModEnabledChanged(checkout, "garden", enabled: true);
         check(reenabledCache is { Rebuilt: true } && File.Exists(rowMapPath),
             "Re-enabling a datPatches mod rebuilds Client/Mods/.merged-cache/");
+        check(ClientHalfOn(), "Turning it on again turns the client half on");
+
+        // The server writes the same choice (/mod_disable), without Waypoint: the next launch follows it.
+        ModCatalog.WriteChoice(Path.Combine(checkout, "Mods", "Binaries"), "garden", enabled: false);
+        check(NativeModsClientStore.SyncClientHalves(checkout).Count == 0 && !ClientHalfOn(), "A launch turns off the client half of a mod the server turned off");
+        ModCatalog.WriteChoice(Path.Combine(checkout, "Mods", "Binaries"), "garden", enabled: true);
+        check(NativeModsClientStore.SyncClientHalves(checkout).Count == 0 && ClientHalfOn(), "A launch turns it on again with the mod");
 
         // Launch rebuilds only a stale cache, so a cache that no longer matches the enabled mods must read as stale.
         check(NativeModsClientStore.IsMergedCacheCurrent(checkout), "A cache just built for the enabled mods is current");

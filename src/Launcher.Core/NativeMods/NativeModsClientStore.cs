@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using LocalExile.Client.AssetPipeline.Dat64;
 using LocalExile.Client.Waypoint;
 
@@ -423,6 +424,47 @@ public static class NativeModsClientStore
         var map = ReadClientModStates(root);
         map[modId] = enabled;
         SaveClientModStates(root, map);
+        ApplyClientEnabled(root, modId, enabled);
+    }
+
+    /// <summary>Makes every client half follow its mod's choice in <c>mod-state.txt</c>, which the server also changes
+    /// (<c>/mod_disable</c>): run before the client starts. Returns what could not be changed.</summary>
+    public static IReadOnlyList<string> SyncClientHalves(string root)
+    {
+        var failed = new List<string>();
+        if (ClientVersions.Layout(root) == ClientLayout.Link) return failed;
+        var ledger = WaypointModInstaller.ReadLedger(root);
+        var on = EnabledRecords(root, ledger).Select(m => m.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var mod in ledger.Mods)
+        {
+            try { ApplyClientEnabled(root, mod.Id, on.Contains(mod.Id)); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { failed.Add($"{mod.Id}: {e.Message}"); }
+        }
+        return failed;
+    }
+
+    // LECE loads a client half by "enabled" in its own mod.json, and mounts its files folder whatever that says: a mod that
+    // is off has it set aside.
+    private static void ApplyClientEnabled(string root, string modId, bool enabled)
+    {
+        string dir = Path.Combine(WaypointModInstaller.GetClientModsRoot(root), modId);
+        string manifest = Path.Combine(dir, "mod.json");
+        if (!File.Exists(manifest)) return;
+
+        var json = JsonNode.Parse(File.ReadAllText(manifest),
+            documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }) as JsonObject;
+        string key = json?.Select(pair => pair.Key).FirstOrDefault(k => k.Equals("enabled", StringComparison.OrdinalIgnoreCase)) ?? "enabled";
+        if (json is not null && (json[key] is JsonValue value && value.TryGetValue(out bool now) ? now : true) != enabled)
+        {
+            json[key] = enabled;
+            string tmp = manifest + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            File.WriteAllText(tmp, json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }), new UTF8Encoding(false));
+            File.Move(tmp, manifest, overwrite: true);
+        }
+
+        string files = Path.Combine(dir, "files"), off = Path.Combine(dir, "files.off");
+        var (from, to) = enabled ? (off, files) : (files, off);
+        if (Directory.Exists(from) && !Directory.Exists(to)) Directory.Move(from, to);
     }
 
     private static void RemoveClientModState(string root, string modId)
