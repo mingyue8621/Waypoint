@@ -168,6 +168,227 @@ public class NativeModsTests : IDisposable
         Assert.Equal("another tool", File.ReadAllText(dll));
     }
 
+    [Fact]
+    public void SemVerRange_and_release_selection_pick_highest_compatible_non_prerelease()
+    {
+        Assert.True(SemVerRange.TryParse(">=1.3.0 <2.0.0", out var range));
+        Assert.NotNull(range);
+        Assert.False(range!.IsSatisfiedBy(SemVer.Parse("1.2.4")));
+        Assert.True(range.IsSatisfiedBy(SemVer.Parse("1.3.0")));
+        Assert.False(range.IsSatisfiedBy(SemVer.Parse("2.0.0")));
+
+        Assert.True(SemVerRange.TryParse("^1.3.0", out var caret));
+        Assert.True(caret!.IsSatisfiedBy(SemVer.Parse("1.9.1")));
+        Assert.False(caret.IsSatisfiedBy(SemVer.Parse("1.2.4")));
+
+        Assert.True(SemVerRange.TryParse(">= 1.3.0 < 2.0.0", out var spaced));
+        Assert.True(spaced!.IsSatisfiedBy(SemVer.Parse("1.3.0")));
+
+        Assert.True(SemVerRange.TryParse("*", out var any));
+        Assert.True(any!.IsSatisfiedBy(SemVer.Parse("1.2.4")));
+
+        var releases = NativeModsReleases.ParseReleases("""
+        [
+          { "tag_name": "1.4.0-rc.1", "prerelease": true, "draft": false, "assets": [{ "name": "LECE-win-x64-v1.4.0-rc.1.zip", "browser_download_url": "https://example.invalid/rc.zip", "size": 100 }] },
+          { "tag_name": "1.4.0", "prerelease": false, "draft": false, "assets": [{ "name": "LECE-win-x64-v1.4.0.zip", "browser_download_url": "https://example.invalid/140.zip", "size": 100 }] },
+          { "tag_name": "1.3.0", "prerelease": false, "draft": false, "assets": [{ "name": "LECE-win-x64-v1.3.0.zip", "browser_download_url": "https://example.invalid/130.zip", "size": 100 }] },
+          { "tag_name": "1.2.4", "prerelease": false, "draft": false, "assets": [{ "name": "LECE-win-x64-v1.2.4.zip", "browser_download_url": "https://example.invalid/124.zip", "size": 100 }] }
+        ]
+        """);
+
+        // Intersection of >=1.0.0 <1.4.0 and >=1.3.0 <2.0.0 picks 1.3.0 (skipping 1.4.0 and 1.4.0-rc.1).
+        var picked = NativeModsReleases.SelectLatestCompatible(releases, [SemVerRange.Parse(">=1.0.0 <1.4.0"), SemVerRange.Parse(">=1.3.0 <2.0.0")]);
+        Assert.NotNull(picked);
+        Assert.Equal("1.3.0", picked!.Version);
+
+        // Disjoint ranges yield null.
+        Assert.Null(NativeModsReleases.SelectLatestCompatible(releases, [SemVerRange.Parse(">=1.2.0 <1.3.0"), SemVerRange.Parse(">=1.3.0 <2.0.0")]));
+    }
+
+    [Fact]
+    public async Task Preflight_auto_updates_LECE_for_enabled_mod_requiring_newer_SDK_and_warns_when_offline()
+    {
+        string dist124 = CreateSyntheticLeceDist("1.2.4");
+        string dist130 = CreateSyntheticLeceDist("1.3.0");
+        string clientDir = Path.Combine(_root, "Client");
+        Directory.CreateDirectory(clientDir);
+
+        var prevOverride = ClientLocator.BuildOverride;
+        ClientLocator.BuildOverride = _ => "3.29.3d";
+        try
+        {
+            var patcher = new LocalExile.Client.Waypoint.ClientPatcherBridge(allowSynthetic: true);
+            var init = await NativeModsExtender.InstallAsync(_root, NativeModsReleases.StageLocalDirectory(dist124),
+                ExtenderInstallMode.ProxyVersionDll, optedIn: true, isReleaseInstall: false, patcher);
+            Assert.True(init.Succeeded);
+            Assert.Equal("1.2.4", WaypointExtenderManager.ReadState(_root)?.ExtenderVersion);
+
+            // Install an enabled client mod that requires LECE >=1.3.0 <2.0.0
+            string modDir = Path.Combine(clientDir, "Mods", "sdk-130-mod");
+            Directory.CreateDirectory(modDir);
+            File.WriteAllText(Path.Combine(modDir, "mod.json"), """
+            { "id": "sdk-130-mod", "name": "SDK 1.3 Mod", "version": "1.0.0", "enabled": true,
+              "nativeClient": { "required": true, "sdkVersionRange": ">=1.3.0 <2.0.0" } }
+            """);
+
+            var settings = new Settings();
+            settings.SetNativeMods(new NativeModsPreference(true, nameof(ExtenderInstallMode.ProxyVersionDll)), _root);
+
+            // 1. Offline preflight degrades gracefully: launches with Warning and leaves 1.2.4 intact.
+            var offlinePlan = await NativeModsLaunch.PrepareAsync(_root, settings, isReleaseInstall: false, log: null, patcher,
+                listReleases: _ => throw new System.Net.Http.HttpRequestException("offline"),
+                downloadAndStage: null);
+            Assert.True(offlinePlan.Ok);
+            Assert.NotNull(offlinePlan.Warning);
+            Assert.Contains("1.2.4", offlinePlan.Warning!, StringComparison.Ordinal);
+            Assert.Equal("1.2.4", WaypointExtenderManager.ReadState(_root)?.ExtenderVersion);
+
+            // 2. Online preflight automatically downloads & installs LECE 1.3.0 and persists updated state.
+            var releases = new NativeModsReleaseInfo[]
+            {
+                new("1.3.0", "1.3.0", "https://example.invalid/1.3.0", "LECE-win-x64-v1.3.0.zip", "https://example.invalid/1.3.0.zip", null, null, 100),
+                new("1.2.4", "1.2.4", "https://example.invalid/1.2.4", "LECE-win-x64-v1.2.4.zip", "https://example.invalid/1.2.4.zip", null, null, 100),
+            };
+            var logs = new List<string>();
+            var onlinePlan = await NativeModsLaunch.PrepareAsync(_root, settings, isReleaseInstall: false, logs.Add, patcher,
+                listReleases: _ => Task.FromResult<IReadOnlyList<NativeModsReleaseInfo>>(releases),
+                downloadAndStage: (rel, _, _) => Task.FromResult(NativeModsReleases.StageLocalDirectory(dist130, rel.Version)));
+
+            Assert.True(onlinePlan.Ok);
+            Assert.Null(onlinePlan.Warning);
+            Assert.Equal("1.3.0", WaypointExtenderManager.ReadState(_root)?.ExtenderVersion);
+            Assert.Contains(logs, l => l.Contains("1.3.0", StringComparison.Ordinal));
+            Assert.True(NativeModsSdkCompatibility.IsInstalledVersionSatisfied(_root, ">=1.3.0 <2.0.0"));
+
+            // 3. Subsequent preflight is a no-op with zero release queries.
+            int queryCount = 0;
+            var secondPlan = await NativeModsLaunch.PrepareAsync(_root, settings, isReleaseInstall: false, log: null, patcher,
+                listReleases: _ => { queryCount++; return Task.FromResult<IReadOnlyList<NativeModsReleaseInfo>>(releases); },
+                downloadAndStage: null);
+            Assert.True(secondPlan.Ok);
+            Assert.Null(secondPlan.Warning);
+            Assert.Equal(0, queryCount);
+        }
+        finally
+        {
+            ClientLocator.BuildOverride = prevOverride;
+        }
+    }
+
+    [Fact]
+    public void ModBrowser_OutdatedExtenderError_includes_mod_range_and_installed_version()
+    {
+        string msg = ModBrowser.OutdatedExtenderError("Harvest Garden", ">=1.3.0 <2.0.0", "1.2.4");
+        Assert.Contains("Harvest Garden", msg, StringComparison.Ordinal);
+        Assert.Contains(">=1.3.0 <2.0.0", msg, StringComparison.Ordinal);
+        Assert.Contains("1.2.4", msg, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void InstalledRow_and_Notice_flag_missing_LECE_client_half_when_LECE_is_enabled()
+    {
+        var summary = new NativeClientSummary(Required: false, HasClientAssembly: true, ClientAssembly: "loottools.Client.dll");
+        var sourceEntry = new ModEntry("loottools", "1.0.0", "feature", [], true, "Gateway stopped", "", "", "Mods/Source/loottools/loottools.csproj", "hash", "Loot Tools")
+        {
+            NativeClient = summary,
+            ClientPayloadInstalled = false,
+        };
+
+        // When LECE is ON, a built source mod missing its client half shows a warning, Problem, and Build action.
+        var rowOn = new InstalledRow(sourceEntry, null) { NativeModsDisabled = false };
+        Assert.True(rowOn.MissingClientPayload);
+        Assert.True(rowOn.ShowNativeModsWarning);
+        Assert.Equal(RowAction.Build, rowOn.Action);
+        Assert.True(rowOn.CanAct);
+        Assert.Equal(L.Text("LECE client half not built"), rowOn.Problem);
+        Assert.Equal(L.Text("LECE client half not built"), rowOn.PackageStatus);
+        Assert.NotNull(rowOn.NativeModsWarningTip);
+        Assert.NotEmpty(ModsText.NativeModsNotice([sourceEntry], nativeModsEnabled: true));
+
+        // When LECE is OFF, MissingClientPayload is false so it does not force Build or report missing client half.
+        var rowOff = new InstalledRow(sourceEntry, null) { NativeModsDisabled = true };
+        Assert.False(rowOff.MissingClientPayload);
+        Assert.True(rowOff.ShowNativeModsWarning);
+        Assert.Equal(RowAction.UpToDate, rowOff.Action);
+        Assert.Equal("", rowOff.Problem);
+
+        // Once deployed, the warning and Build button clear.
+        var deployedEntry = sourceEntry with { ClientPayloadInstalled = true };
+        var rowReady = new InstalledRow(deployedEntry, null) { NativeModsDisabled = false };
+        Assert.False(rowReady.MissingClientPayload);
+        Assert.False(rowReady.ShowNativeModsWarning);
+        Assert.Equal(RowAction.UpToDate, rowReady.Action);
+        Assert.Equal("", rowReady.Problem);
+        Assert.Empty(ModsText.NativeModsNotice([deployedEntry], nativeModsEnabled: true));
+    }
+
+    [Fact]
+    public async Task Preflight_warns_when_enabled_dual_side_mod_is_missing_its_LECE_client_half()
+    {
+        string dist130 = CreateSyntheticLeceDist("1.3.0");
+        string clientDir = Path.Combine(_root, "Client");
+        Directory.CreateDirectory(clientDir);
+
+        var prevOverride = ClientLocator.BuildOverride;
+        ClientLocator.BuildOverride = _ => "3.29.3d";
+        try
+        {
+            var patcher = new LocalExile.Client.Waypoint.ClientPatcherBridge(allowSynthetic: true);
+            var init = await NativeModsExtender.InstallAsync(_root, NativeModsReleases.StageLocalDirectory(dist130),
+                ExtenderInstallMode.ProxyVersionDll, optedIn: true, isReleaseInstall: false, patcher);
+            Assert.True(init.Succeeded);
+
+            // Enabled server binary with nativeClient, but Client/Mods/loottools is absent.
+            string binDir = Path.Combine(_root, "Mods", "Binaries", "loottools");
+            Directory.CreateDirectory(binDir);
+            File.WriteAllText(Path.Combine(binDir, "mod.json"), """
+            { "id": "loottools", "name": "Loot Tools", "version": "1.0.0", "enabled": true,
+              "nativeClient": { "required": false, "sdkVersionRange": ">=1.2.3 <2.0.0", "assembly": "loottools.Client.dll" } }
+            """);
+
+            var settings = new Settings();
+            settings.SetNativeMods(new NativeModsPreference(true, nameof(ExtenderInstallMode.ProxyVersionDll)), _root);
+
+            var logs = new List<string>();
+            var plan = await NativeModsLaunch.PrepareAsync(_root, settings, isReleaseInstall: false, logs.Add, patcher,
+                listReleases: null, downloadAndStage: null);
+            Assert.True(plan.Ok);
+            Assert.NotNull(plan.Warning);
+            Assert.Contains("Loot Tools", plan.Warning!, StringComparison.Ordinal);
+            Assert.Contains(logs, l => l.Contains("missing LECE client half", StringComparison.OrdinalIgnoreCase));
+
+            // Deploy Client/Mods/loottools with mod.json + loottools.Client.dll -> warning clears.
+            string clientModDir = Path.Combine(clientDir, "Mods", "loottools");
+            Directory.CreateDirectory(clientModDir);
+            File.Copy(Path.Combine(binDir, "mod.json"), Path.Combine(clientModDir, "mod.json"));
+            File.WriteAllText(Path.Combine(clientModDir, "loottools.Client.dll"), "dll");
+
+            var cleanPlan = await NativeModsLaunch.PrepareAsync(_root, settings, isReleaseInstall: false, log: null, patcher,
+                listReleases: null, downloadAndStage: null);
+            Assert.True(cleanPlan.Ok);
+            Assert.Null(cleanPlan.Warning);
+        }
+        finally
+        {
+            ClientLocator.BuildOverride = prevOverride;
+        }
+    }
+
+    string CreateSyntheticLeceDist(string version)
+    {
+        string dir = Path.Combine(_root, "dist-" + version);
+        Directory.CreateDirectory(Path.Combine(dir, "addresses"));
+        File.WriteAllText(Path.Combine(dir, "LocalExile.ClientHost.dll"), "shim-" + version);
+        File.WriteAllText(Path.Combine(dir, "version.dll"), "proxy-" + version);
+        File.WriteAllText(Path.Combine(dir, "hostfxr.dll"), "hostfxr-" + version);
+        File.WriteAllText(Path.Combine(dir, "coreclr.dll"), "coreclr-" + version);
+        File.WriteAllText(Path.Combine(dir, "LocalExile.Client.Host.dll"), "host-" + version);
+        File.WriteAllText(Path.Combine(dir, "LocalExile.Client.Host.runtimeconfig.json"), "{}");
+        File.WriteAllText(Path.Combine(dir, "addresses", "3.29.3d.json"), "{}");
+        File.WriteAllText(Path.Combine(dir, "version.txt"), version);
+        return dir;
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);

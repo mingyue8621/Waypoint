@@ -1447,7 +1447,7 @@ Custom leagues use Void as their parent and, for Hardcore, their death destinati
 exist, hidden and without a parent; its module list may be empty or contain only the core Game foundation. The review and confirmation explicitly warn that Hardcore death in a custom league is permanent. Existing leagues, characters, stashes, shipped definitions and source are preserved. Creation does not wait for the game
 or the servers to stop, for the same reason as visibility: a league made while a server runs is there at its next start. It
 uses the normal optional save backup. A read-only save
-inspection refuses names retained by characters, deleted-character records or stashes, and blocks unfamiliar schemas and
+inspection refuses names retained by characters, deleted-character records, stashes or `village_*` town data, and blocks unfamiliar schemas and
 pending imports rather than guessing. Names use 3–48 English letters, digits, spaces, underscores or hyphens.
 The final Create action and the availability controls work while services run. Name feedback catches invalid or currently used names before proceeding; retained save names
 are checked again by the adapter before creation.
@@ -1720,7 +1720,12 @@ When a monitored server or the client stops, Waypoint checks the current workspa
 - **Dual-side mods:** Mods whose `mod.json` declares `nativeClient` show a **LECE** / **Requires LECE** badge
   (with a warning icon when the extender is off). Installing or enabling a mod with `nativeClient.required: true` while LECE
   is not installed or disabled prompts the user to install and enable LECE first before allowing the mod to be installed or
-  enabled. Before install, Waypoint lints `.ui` layouts, validates `.datpatch.json`
+  enabled. When LECE is already installed and enabled and an enabled or incoming mod's `nativeClient.sdkVersionRange`
+  requires a newer LECE SDK version than currently installed, Waypoint automatically queries
+  `LocalExile/LocalExile-ClientExtender` releases on GitHub, selects the latest non-prerelease release satisfying all active
+  mods' ranges, verifies its SHA-256, updates LECE in place, and rebuilds `Client/Mods/.merged-cache/` if needed (on both
+  mod install/enable and pre-launch preflight; offline or conflicting-range cases report an actionable warning/error without
+  silently downgrading). Before install, Waypoint lints `.ui` layouts, validates `.datpatch.json`
   tables (rejecting closed 3.29 `Stats`/`ItemClasses` appends), checks cross-mod conflicts, and prompts for explicit
   confirmation whenever `rawAccess` or stock path `replaces` are requested. Server files install into `Mods/Binaries/<id>/`,
   client payloads into `Client/Mods/<id>/` (excluded from git via `.git/info/exclude`, keeping `Client/` self-contained), and `Client/Mods/.merged-cache/` +
@@ -1731,6 +1736,13 @@ When a monitored server or the client stops, Waypoint checks the current workspa
   `nativeClient` moves the earlier `Client/Mods/<id>/` to `Mods/.replaced/` and drops it from the ledger and the cache.
   Turning a mod off in My Mods (or `/mod_disable` in game, from the next launch) also turns its client half off: `enabled`
   in `Client/Mods/<id>/mod.json`, with its `files/` set aside as `files.off/`.
+- **Source-built dual-side mods:** When a dual-side mod is installed from source (`Mods/Source/<id>/`) and built via **Build**
+  or **More → Build all mods**, Waypoint also compiles its client project (`Mods/Source/<id>/Client/*.csproj`, if declared in
+  `nativeClient.assembly`) offline against the installed `Client/nativemods-host/LocalExile.Client.Sdk.dll` (via an isolated
+  local SDK NuGet feed), validates the assembled client payload (including `.ui` overlays, `.datpatch.json`, and `rawAccess`/replace
+  confirmations), and deploys it into `Client/Mods/<id>/` with its ledger entry and `.merged-cache/` rebuild. When LECE is
+  enabled and a built dual-side mod is missing its client half in `Client/Mods/<id>/`, My Mods flags it with a warning and
+  offers **Build** (or **Reinstall** for release mods), and pre-launch preflight logs a non-blocking warning.
 - **Launch environment:** When opted in, Waypoint passes `LECE_HOST_DIR`/`NATIVEMODS_HOST_DIR`, `LECE_ADDRESSES_DIR`/`NATIVEMODS_ADDRESSES_DIR`,
   `LECE_MODS_DIR`/`NATIVEMODS_MODS_DIR`, `LECE_LOG_PATH`/`NATIVEMODS_LOG_PATH` (converted to `Z:\...` on Linux/Proton) and `WINEDLLOVERRIDES=version=n,b`
   (in proxy mode) to `live.ps1` and `LocalExile.exe --json`. When opted out, those variables are stripped.

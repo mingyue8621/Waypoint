@@ -269,19 +269,25 @@ sealed record InstalledRow(ModEntry Entry, BrowseItem? Offer)
     public bool HasNativeClient => NativeClient is not null;
     public bool RequiresNativeMods => NativeClient?.Required == true;
     public bool NativeModsDisabled { get; init; }
-    public bool ShowNativeModsWarning => HasNativeClient && NativeModsDisabled;
+    public bool MissingClientPayload => HasNativeClient && IsBuilt && !NativeModsDisabled && !Entry.ClientPayloadInstalled;
+    public bool ShowNativeModsWarning => HasNativeClient && (NativeModsDisabled || MissingClientPayload);
     public string NativeModsBadgeText => !HasNativeClient ? "" : RequiresNativeMods ? L.Text("Requires LECE") : L.Text("LECE");
-    public string? NativeModsWarningTip => ShowNativeModsWarning
+    public string? NativeModsWarningTip => NativeModsDisabled && HasNativeClient
         ? (RequiresNativeMods
             ? L.Text("Requires LECE (LocalExile Client Extender). Install and enable it in Settings.")
             : L.Text("Includes a LECE client payload. Enable LECE in Settings for full client features."))
-        : null;
+        : MissingClientPayload
+            ? (Entry.Project.Length > 0 && !Repo.IsInstall
+                ? L.Text("LECE client half is not built yet. Click Build to compile and install it.")
+                : L.Text("LECE client half is missing from Client/Mods. Reinstall this mod to restore it."))
+            : null;
     /// <summary>The LocalExile versions its installed mod.json declares, else what its repository's listing does.</summary>
     public IReadOnlyList<string> ClientVersions => Entry.ClientVersions is { Count: > 0 } own ? own : Offer?.ClientVersions ?? [];
     public string ClientText => ModsText.ClientText(ClientVersions);
     public bool Incompatible => !ClientCompatibility.Fits(ClientVersions, Repo.ClientVersion);
     public string? IncompatibleTip => Incompatible ? ModsText.IncompatibleTip(ClientVersions) : null;
     public string PackageStatus => HasUpdate ? L.Text("Update available") : !IsBuilt ? L.Text("Not built")
+        : MissingClientPayload ? (Entry.Project.Length > 0 && !Repo.IsInstall ? L.Text("LECE client half not built") : L.Text("LECE client half missing"))
         : Offer is null ? L.Text("Installed") : L.Text("Up to date");
     public string VersionChange => HasUpdate ? L.Text("{0} → {1}", Entry.Version, Latest) : "";
     public bool ShowDetails => Job is null && !HasButton;
@@ -296,10 +302,14 @@ sealed record InstalledRow(ModEntry Entry, BrowseItem? Offer)
     public bool Unused => Entry.Enabled && (LoadError.StartsWith(ModCatalog.NoLeagueReason, StringComparison.Ordinal) || Entry.Status == ModCatalog.Unused);
     public bool Failed => Entry.Enabled && LoadError.Length > 0 && !Unused;
     /// <summary>The Action column: Update when a repository has a newer version; Reinstall when the Gateway could not load it
-    /// and a repository has it; Build when the mod is not built; Not loaded when it failed with nothing to install; Up to date
-    /// otherwise (a built source mod is built again from its right-click menu).</summary>
-    public RowAction Action => HasUpdate ? RowAction.Update : Failed && Offer is not null ? RowAction.Reinstall : !IsBuilt ? RowAction.Build
-        : Failed ? RowAction.NotLoaded : RowAction.UpToDate;
+    /// and a repository has it; Build when the mod (or its LECE client half) is not built; Not loaded when it failed with
+    /// nothing to install; Up to date otherwise (a built source mod is built again from its right-click menu).</summary>
+    public RowAction Action => HasUpdate ? RowAction.Update
+        : Failed && Offer is not null ? RowAction.Reinstall
+        : !IsBuilt || (MissingClientPayload && Entry.Project.Length > 0 && !Repo.IsInstall) ? RowAction.Build
+        : MissingClientPayload && Offer is not null ? RowAction.Reinstall
+        : Failed ? RowAction.NotLoaded
+        : RowAction.UpToDate;
     public string ActionText => Action switch
     {
         RowAction.Update => L.Text("Update"),
@@ -331,7 +341,10 @@ sealed record InstalledRow(ModEntry Entry, BrowseItem? Offer)
     public string Subtitle => string.Join(" · ", new[] { Entry.Version, Entry.IsScript ? L.Text("Script mod") : "", Problem }.Where(t => t.Length > 0));
     public string Problem => Unused ? L.Text("No league uses it") : Failed ? L.Text("Failed to load: {0}", LoadError)
         : Entry.Status is "Missing DLL" or "Not built" or "Dependency blocked" or "Mods disabled globally" || Entry.Status.StartsWith("Invalid", StringComparison.Ordinal)
-        || (Entry.Enabled && Entry.Status == "Load failed") ? L.Text(Entry.Status) : "";
+        || (Entry.Enabled && Entry.Status == "Load failed") ? L.Text(Entry.Status)
+        : Entry.Enabled && MissingClientPayload
+            ? (Entry.Project.Length > 0 && !Repo.IsInstall ? L.Text("LECE client half not built") : L.Text("LECE client half missing"))
+            : "";
     public bool HasProblem => Problem.Length > 0;
     public string? ProblemTip => HasProblem ? Problem : null;
     public string SearchText => $"{Entry.SearchText} {Title} {Description} {Author}";
@@ -462,6 +475,16 @@ sealed class ModBrowser(Shared shared)
     /// <summary>Whether LECE is both installed on disk and enabled for the current folder.</summary>
     public bool IsLeceReady => NativeModsEnabled && NativeModsExtender.IsInstalledOnDisk(Environment.CurrentDirectory);
 
+    /// <summary>Whether LECE needs to be installed, enabled, or auto-updated to satisfy <paramref name="nativeClient"/>.</summary>
+    public bool NeedsLeceSetupOrUpdate(NativeClientSummary? nativeClient)
+    {
+        if (nativeClient is null) return false;
+        string root = Environment.CurrentDirectory;
+        if (nativeClient.Required)
+            return !IsLeceReady || !NativeModsSdkCompatibility.IsInstalledVersionSatisfied(root, nativeClient.SdkVersionRange);
+        return IsLeceReady && !NativeModsSdkCompatibility.IsInstalledVersionSatisfied(root, nativeClient.SdkVersionRange);
+    }
+
     /// <summary>Returns a blocking error message when a mod requires LECE and LECE is missing or disabled; null when allowed.</summary>
     internal static string? RequiredExtenderError(string modTitle, bool requiresLece, bool leceInstalled, bool leceEnabled)
     {
@@ -472,6 +495,11 @@ sealed class ModBrowser(Shared shared)
             return L.Text("{0} requires LECE (LocalExile Client Extender), which is currently off in Settings. Enable LECE in Settings first.", modTitle);
         return null;
     }
+
+    /// <summary>Returns a blocking error message when an installed LECE version does not satisfy a mod's <c>sdkVersionRange</c>.</summary>
+    internal static string OutdatedExtenderError(string modTitle, string sdkVersionRange, string? installedVersion) =>
+        L.Text("{0} requires LECE SDK {1}, which is not satisfied by installed LECE {2}. Update LECE in Settings first.",
+            modTitle, sdkVersionRange, installedVersion ?? "?");
 
     /// <summary>Returns a blocking error message when a dual-side mod targets a linked Client folder; null when allowed.</summary>
     internal static string? DualSideLinkedClientError(ClientLayout layout) =>
@@ -541,6 +569,10 @@ sealed class ModBrowser(Shared shared)
         if (enabled && RequiredExtenderError(mod.DisplayTitle, mod.NativeClient?.Required == true,
             NativeModsExtender.IsInstalledOnDisk(Environment.CurrentDirectory), NativeModsEnabled) is { } leceError)
             throw new InvalidOperationException(leceError);
+        if (enabled && mod.NativeClient is { Required: true } reqNc && IsLeceReady &&
+            !NativeModsSdkCompatibility.IsInstalledVersionSatisfied(Environment.CurrentDirectory, reqNc.SdkVersionRange))
+            throw new InvalidOperationException(OutdatedExtenderError(
+                mod.DisplayTitle, reqNc.SdkVersionRange, WaypointExtenderManager.ReadState(Environment.CurrentDirectory)?.ExtenderVersion));
         ModCatalog.WriteChoice(environment.Folder, mod.Id, enabled);
         if (mod.HasNativeClient)
         {
@@ -586,14 +618,181 @@ sealed class ModBrowser(Shared shared)
         catch { End(job); throw; }
     }
 
-    /// <summary>Builds an installed source project (the adapter's BuildMod).</summary>
-    public async Task<BridgeResult?> BuildAsync(ModEntry mod)
+    /// <summary>Builds an installed source project (the adapter's BuildMod) and, for dual-side LECE mods, compiles and
+    /// deploys the client half into <c>Client/Mods/&lt;id&gt;/</c>.</summary>
+    public async Task<BridgeResult?> BuildAsync(ModEntry mod, Func<InstallAuditReport, bool>? confirmAudit = null,
+        Func<ModSdkRequirement, Action<string>, Task<bool>>? ensureExtender = null)
     {
         if (CannotBuild() is { } reason) throw new InvalidOperationException(reason);
         var job = Begin(mod.Id, L.Text("Building…"));
         if (job is null) return null;
-        try { return await Finish(job, await QueuedAsync(job, "BuildMod", L.Text("Build mod"), new(mod.Id, mod.Project), L.Text("Building…"))); }
+        try
+        {
+            var serverResult = await QueuedAsync(job, "BuildMod", L.Text("Build mod"), new(mod.Id, mod.Project), L.Text("Building…"));
+            if (serverResult is not { Ok: true })
+                return await Finish(job, serverResult);
+
+            var (finalResult, deployedClient) = await DeployBuiltSourceClientAsync(job, mod.Id, serverResult, confirmAudit, ensureExtender);
+            return Installed(await Finish(job, finalResult), mod.RestartToApply || deployedClient);
+        }
         catch { End(job); throw; }
+    }
+
+    /// <summary>Builds all installed source mods (the adapter's BuildMods) and compiles/deploys the LECE client half for
+    /// every dual-side source mod.</summary>
+    public async Task<BridgeResult?> BuildAllAsync(Func<InstallAuditReport, bool>? confirmAudit = null,
+        Func<ModSdkRequirement, Action<string>, Task<bool>>? ensureExtender = null)
+    {
+        if (CannotBuild() is { } reason) throw new InvalidOperationException(reason);
+        var serverResult = await shared.Workspace.OperateAsync("BuildMods", L.Text("Build all mods"));
+        if (serverResult is not { Ok: true }) return serverResult;
+
+        string root = Environment.CurrentDirectory;
+        string sourceRoot = Path.Combine(root, "Mods", "Source");
+        if (!Directory.Exists(sourceRoot) || !ModCatalog.Physical(sourceRoot))
+            return serverResult;
+
+        var failures = new List<string>();
+        bool anyDeployed = false;
+        foreach (string dir in Directory.EnumerateDirectories(sourceRoot).OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
+        {
+            string id = Path.GetFileName(dir);
+            if (string.IsNullOrEmpty(id) || id.StartsWith('.') || !ModCatalog.ValidId(id) || !ModCatalog.Physical(dir))
+                continue;
+            if (!File.Exists(Path.Combine(dir, "mod.json")))
+                continue;
+
+            var (clientResult, deployed) = await DeployBuiltSourceClientAsync(job: null, id, serverResult, confirmAudit, ensureExtender);
+            anyDeployed |= deployed;
+            if (clientResult is { Ok: false, Cancelled: false } && !string.IsNullOrWhiteSpace(clientResult.Message))
+                failures.Add($"{id}: {clientResult.Message}");
+        }
+
+        if (anyDeployed) NoteRestart(true);
+        if (failures.Count > 0)
+            return new BridgeResult(false, string.Join("\n", failures), serverResult.Snapshot, L.Text("Build LECE client half"));
+        return serverResult;
+    }
+
+    async Task<(BridgeResult Result, bool DeployedClient)> DeployBuiltSourceClientAsync(
+        ModJob? job,
+        string modId,
+        BridgeResult serverResult,
+        Func<InstallAuditReport, bool>? confirmAudit,
+        Func<ModSdkRequirement, Action<string>, Task<bool>>? ensureExtender)
+    {
+        string root = Environment.CurrentDirectory;
+        string sourceDir = Path.Combine(root, "Mods", "Source", modId);
+        var stagedNative = NativeModsClientStore.ReadNativeClientSummary(sourceDir);
+        if (stagedNative is null)
+        {
+            // A source mod that dropped nativeClient: retire any leftover client half so it stops loading.
+            if (File.Exists(Path.Combine(sourceDir, "mod.json")) && NativeModsClientStore.HasClientHalf(root, modId))
+            {
+                try
+                {
+                    await RunExclusiveWaitingAsync(L.Text("Update LECE cache"), async () =>
+                    {
+                        await Task.Run(() => NativeModsClientStore.RetireClientHalf(root, modId));
+                        shared.Logs.Write($"[nativemods] {modId} no longer has a client half; moved Client/Mods/{modId} to Mods/.replaced.", Severity.Info);
+                    });
+                    NativeModsLaunch.NotifyStateChanged();
+                    return (serverResult, true);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException
+                                               or System.Text.Json.JsonException)
+                {
+                    shared.Logs.Write($"[nativemods] could not retire the client half of {modId}: {ex.Message}", Severity.Error);
+                }
+            }
+            return (serverResult, false);
+        }
+
+        if (NeedsLeceSetupOrUpdate(stagedNative) && ensureExtender is not null)
+        {
+            string modName = modId;
+            try { modName = DualModManifest.LoadFromFile(Path.Combine(sourceDir, "mod.json")).DisplayName; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException) { }
+
+            var sdkReq = new ModSdkRequirement(modId, modName, stagedNative.SdkVersionRange, stagedNative.Required);
+            bool ready = await ensureExtender(sdkReq, msg => job?.Show(msg, 0, indeterminate: true));
+            if (!ready && stagedNative.Required)
+                return (new BridgeResult(false, L.Text("Operation cancelled."), serverResult.Snapshot, Cancelled: true), false);
+        }
+
+        job?.Show(L.Text("Building client…"), 0, indeterminate: true);
+        using var built = await NativeModsSourceBuilder.StageBuiltSourceClientAsync(root, modId);
+        if (built.Status == ClientBuildStatus.NotDualSide)
+            return (serverResult, false);
+
+        if (built.Status == ClientBuildStatus.Skipped)
+        {
+            if (!string.IsNullOrWhiteSpace(built.Message))
+                shared.Logs.Write($"[nativemods] {built.Message}", Severity.Info);
+            return (serverResult, false);
+        }
+
+        if (built.Status == ClientBuildStatus.Failed || string.IsNullOrWhiteSpace(built.StagedPackageDir))
+        {
+            string msg = built.Message ?? L.Text("Failed to build LECE client half for {0}.", modId);
+            shared.Logs.Write($"[nativemods] {msg}", Severity.Error);
+            if (!string.IsNullOrWhiteSpace(built.BuildOutput))
+            {
+                foreach (string line in built.BuildOutput.Split('\n'))
+                {
+                    string trimmed = line.TrimEnd('\r');
+                    if (trimmed.Length > 0) shared.Logs.Write($"[nativemods] {trimmed}", Severity.Warning);
+                }
+            }
+            return (new BridgeResult(false, msg, serverResult.Snapshot, L.Text("Build LECE client half")), false);
+        }
+
+        var audit = await Task.Run(() => NativeModsClientStore.AuditPackage(built.StagedPackageDir, root, allowRawAccess: false, allowConflicts: false));
+        bool hasBlockingErrors = audit.Validation.Errors.Any(d => !string.Equals(d.Code, "ENC001", StringComparison.Ordinal));
+        if (hasBlockingErrors || audit.Conflicts.Count > 0)
+        {
+            string summary = audit.ToHumanReadableSummary();
+            shared.Logs.Write($"[nativemods] client validation failed for {modId}:\n{summary}", Severity.Error);
+            return (new BridgeResult(false, summary, serverResult.Snapshot, L.Text("Build LECE client half")), false);
+        }
+
+        bool needsConfirmation = audit.RawAccessRequested || audit.ReplacedStockPaths.Count > 0;
+        if (needsConfirmation && confirmAudit is not null && !confirmAudit(audit))
+            return (new BridgeResult(false, L.Text("Operation cancelled."), serverResult.Snapshot, Cancelled: true), false);
+        if (audit.RawAccessRequested && confirmAudit is null)
+            return (new BridgeResult(false, L.Text("This mod requests RawAccess and requires explicit confirmation."), serverResult.Snapshot, L.Text("Build LECE client half")), false);
+
+        ClientModDeployResult? clientDeploy = null;
+        string? failure = null;
+        try
+        {
+            bool ran = await RunExclusiveWaitingAsync(L.Text("Install LECE client payload"), async () =>
+            {
+                clientDeploy = await Task.Run(() => NativeModsClientStore.DeployClientHalf(
+                    built.StagedPackageDir, root, enableOverride: null, allowRawAccess: audit.RawAccessRequested, allowConflicts: false));
+                if (clientDeploy.Succeeded)
+                    shared.Logs.Write($"[nativemods] built and deployed LECE client half for {modId}.", Severity.Info);
+                if (clientDeploy.MergedCache is { Rebuilt: true } mc)
+                    shared.Logs.Write($"[nativemods] rebuilt .merged-cache ({mc.MergedTables.Count} tables, digest {mc.Digest}).", Severity.Info);
+                else if (!string.IsNullOrWhiteSpace(clientDeploy.MergedCache?.Diagnostic))
+                    shared.Logs.Write($"[nativemods] {clientDeploy.MergedCache.Diagnostic}", Severity.Warning);
+            });
+            if (!ran) failure = L.Text("Something else is using LocalExile. Try again when it is done.");
+            else if (clientDeploy is not { Succeeded: true }) failure = clientDeploy?.Message ?? L.Text("Client mod installation was blocked by validation.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException)
+        {
+            failure = ex.Message;
+        }
+
+        if (failure is not null)
+        {
+            shared.Logs.Write($"[nativemods] client deploy failed for {modId}: {failure}", Severity.Error);
+            return (new BridgeResult(false, failure, serverResult.Snapshot, L.Text("Install LECE client payload")), false);
+        }
+
+        NativeModsLaunch.NotifyStateChanged();
+        return (serverResult, true);
     }
 
     // The servers read a mod's leagues and world data, and which leagues list a mod, only when they start: the Gateway
@@ -759,7 +958,7 @@ sealed class ModBrowser(Shared shared)
     /// InstallMod, or null when it did not run (one already runs for this mod). Dual-side mods with <c>nativeClient</c>
     /// are audited before install, split-deployed into <c>Mods/Binaries/</c> + <c>Client/Mods/</c>, and rebuild <c>.merged-cache/</c>.</summary>
     public async Task<BridgeResult?> InstallAsync(BrowseItem item, Func<InstallAuditReport, bool>? confirmAudit = null,
-        Func<string, Action<string>, Task<bool>>? ensureExtender = null, CancellationToken stop = default)
+        Func<ModSdkRequirement, Action<string>, Task<bool>>? ensureExtender = null, CancellationToken stop = default)
     {
         RequireModernMods();
         var job = Begin(item.Listing.Id, L.Text("Downloading…"));
@@ -782,7 +981,7 @@ sealed class ModBrowser(Shared shared)
 
     /// <summary>Installs a mod folder from the player's disk: a project's source is installed, not built.</summary>
     public async Task<BridgeResult?> InstallFolderAsync(string folder, Func<InstallAuditReport, bool>? confirmAudit = null,
-        Func<string, Action<string>, Task<bool>>? ensureExtender = null)
+        Func<ModSdkRequirement, Action<string>, Task<bool>>? ensureExtender = null)
     {
         RequireModernMods();
         var staged = ModRepository.StageFolder(folder);
@@ -798,7 +997,7 @@ sealed class ModBrowser(Shared shared)
     }
 
     async Task<BridgeResult?> InstallStagedAsync(ModJob job, StagedMod staged, string operationName,
-        Func<InstallAuditReport, bool>? confirmAudit, Func<string, Action<string>, Task<bool>>? ensureExtender)
+        Func<InstallAuditReport, bool>? confirmAudit, Func<ModSdkRequirement, Action<string>, Task<bool>>? ensureExtender)
     {
         string root = Environment.CurrentDirectory;
         bool restart = ModCatalog.RestartToApply(staged.Folder);
@@ -841,14 +1040,16 @@ sealed class ModBrowser(Shared shared)
             throw new InvalidDataException(audit.ToHumanReadableSummary());
         }
 
-        // Mods that require LECE cannot be installed until LECE is installed and enabled.
-        bool requiresLece = NativeModsClientStore.RequiresNativeClient(staged.Folder);
-        if (requiresLece && !IsLeceReady)
+        // Mods that require LECE (or dual-side mods requiring a newer LECE SDK while LECE is enabled) need LECE ready & up to date.
+        var stagedNative = NativeModsClientStore.ReadNativeClientSummary(staged.Folder);
+        bool requiresLece = stagedNative?.Required == true;
+        if (stagedNative is not null && NeedsLeceSetupOrUpdate(stagedNative))
         {
+            var sdkReq = new ModSdkRequirement(staged.Id, audit.ModName, stagedNative.SdkVersionRange, requiresLece);
             if (ensureExtender is not null)
             {
-                bool ready = await ensureExtender(audit.ModName, msg => job.Show(msg, 0, indeterminate: true));
-                if (!ready || !IsLeceReady)
+                bool ready = await ensureExtender(sdkReq, msg => job.Show(msg, 0, indeterminate: true));
+                if (!ready || (requiresLece && !IsLeceReady))
                 {
                     End(job);
                     return new BridgeResult(false, L.Text("Operation cancelled."), null, Cancelled: true);
@@ -857,7 +1058,10 @@ sealed class ModBrowser(Shared shared)
             else
             {
                 End(job);
-                throw new InvalidOperationException(RequiredExtenderError(audit.ModName, true, NativeModsExtender.IsInstalledOnDisk(root), NativeModsEnabled)!);
+                if (requiresLece && !IsLeceReady)
+                    throw new InvalidOperationException(RequiredExtenderError(audit.ModName, true, NativeModsExtender.IsInstalledOnDisk(root), NativeModsEnabled)!);
+                throw new InvalidOperationException(OutdatedExtenderError(
+                    audit.ModName, stagedNative.SdkVersionRange, WaypointExtenderManager.ReadState(root)?.ExtenderVersion));
             }
         }
 
@@ -1208,10 +1412,18 @@ static class ModsText
     public static string AddRefused(ModSource? source) => source is null
         ? L.Text("That is not a GitHub repository: use github.com/owner/name or owner/name.") : L.Text("{0} is already in the list.", source.Key);
 
-    /// <summary>The Mods section's warning when installed mods declare <c>nativeClient</c> while LECE is turned off in Settings.</summary>
+    /// <summary>The Mods section's warning when installed mods declare <c>nativeClient</c> while LECE is turned off in Settings,
+    /// or when enabled LECE mods are missing their deployed client half.</summary>
     public static string NativeModsNotice(IReadOnlyList<ModEntry> entries, bool nativeModsEnabled, string? launchWarning = null)
     {
-        if (nativeModsEnabled) return launchWarning ?? "";
+        if (nativeModsEnabled)
+        {
+            if (!string.IsNullOrWhiteSpace(launchWarning)) return launchWarning;
+            int missing = entries.Count(e => e.Enabled && e.HasNativeClient && e.Fingerprint.Length > 0 && !e.ClientPayloadInstalled);
+            return missing > 0
+                ? L.Text("{0} enabled LECE mod(s) are missing their client half. Click Build (or More → Build all mods) to compile and install them.", missing)
+                : "";
+        }
         int count = entries.Count(e => e.Enabled && e.HasNativeClient);
         if (count == 0) return "";
         return L.Text("{0} enabled mod(s) include LECE client payloads, but LECE is currently off in Settings.", count);

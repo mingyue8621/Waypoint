@@ -440,6 +440,373 @@ static class NativeModsChecks
             { "modId": "gs", "tables": { "MtxTypeGameSpecific": { "append": [{ "key": "gs", "fields": { "Type": 0 } }] } } }
             """) == 0x1234ABCDu,
             "An appended MtxTypeGameSpecific row gets the HASH32 of the stock MtxTypes row it points at");
+
+        // 6. LECE SDK SemVer range evaluation, release selection, and automatic LECE update pipeline
+        await RunSdkAutoUpdateChecksAsync(nmRoot, check);
+
+        // 7. Source-installed dual-side mod client build, offline SDK feed packing, and deployment
+        await RunSourceClientBuildChecksAsync(nmRoot, check);
+    }
+
+    private static async Task RunSourceClientBuildChecksAsync(string nmRoot, Action<bool, string> check)
+    {
+        string root = Path.Combine(nmRoot, "source-build-checkout");
+        string clientDir = Path.Combine(root, "Client");
+        string hostDir = Path.Combine(clientDir, "nativemods-host");
+        Directory.CreateDirectory(hostDir);
+
+        // Create a dual-side source mod under Mods/Source/loottools/ with Client/LootTools.Client.csproj and client-assets/.
+        string srcMod = Path.Combine(root, "Mods", "Source", "loottools");
+        Directory.CreateDirectory(Path.Combine(srcMod, "Client"));
+        Directory.CreateDirectory(Path.Combine(srcMod, "client-assets", "Metadata", "UI", "Mods", "LootTools"));
+        File.WriteAllText(Path.Combine(srcMod, "Client", "LootTools.Client.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\" />");
+        File.WriteAllText(Path.Combine(srcMod, "client-assets", "Metadata", "UI", "Mods", "LootTools", "Panel.ui"),
+            "\n<DEFINITIONS>\nbegin Frame\n    id = \"loottools_root\";\nend\n");
+        const string optionalManifest = """
+        {
+          "id": "loottools",
+          "name": "Loot Tools",
+          "version": "1.0.0",
+          "kind": "feature",
+          "compatibleClientVersions": ["0.7.1-beta"],
+          "nativeClient": {
+            "required": false,
+            "sdkVersionRange": ">=1.2.3 <2.0.0",
+            "supportedBuilds": ["3.29.3d", "3.29.3c"],
+            "assembly": "loottools.Client.dll",
+            "payloadDir": "client-assets",
+            "overlays": ["Metadata/UI/Mods/LootTools/Panel.ui"]
+          }
+        }
+        """;
+        File.WriteAllText(Path.Combine(srcMod, "mod.json"), optionalManifest);
+
+        // Without LECE SDK installed on disk: optional mod skips cleanly, required mod fails clearly.
+        using (var skipped = await NativeModsSourceBuilder.StageBuiltSourceClientAsync(root, "loottools"))
+            check(skipped.Status == ClientBuildStatus.Skipped, "Optional dual-side source mod skips client build when LECE SDK is not installed");
+
+        File.WriteAllText(Path.Combine(srcMod, "mod.json"), optionalManifest.Replace("\"required\": false", "\"required\": true"));
+        using (var requiredFail = await NativeModsSourceBuilder.StageBuiltSourceClientAsync(root, "loottools"))
+            check(requiredFail.Status == ClientBuildStatus.Failed, "Required dual-side source mod fails client build when LECE SDK is not installed");
+        File.WriteAllText(Path.Combine(srcMod, "mod.json"), optionalManifest);
+
+        // Install synthetic SDK DLL + .extender-state.json (v1.3.0)
+        File.WriteAllText(Path.Combine(hostDir, NativeModsSourceBuilder.SdkAssemblyFileName), "synthetic-sdk-dll");
+        File.WriteAllText(Path.Combine(hostDir, NativeModsSourceBuilder.SdkXmlDocFileName), "<doc />");
+        Directory.CreateDirectory(Path.Combine(clientDir, "Mods"));
+        File.WriteAllText(Path.Combine(clientDir, "Mods", WaypointExtenderManager.StateFileName),
+            """{"extenderVersion":"1.3.0","mode":"ProxyVersionDll","installedUtc":"2026-11-29T00:00:00Z","nativeShimSha256":"00","managedHostFileCount":4}""");
+
+        // Verify offline SDK feed packing
+        string testFeed = Path.Combine(nmRoot, "sdk-feed-check");
+        string nupkg = NativeModsSourceBuilder.CreateSdkFeedPackage(
+            NativeModsSourceBuilder.GetSdkAssemblyPath(root),
+            NativeModsSourceBuilder.ResolveInstalledSdkVersion(root),
+            testFeed);
+        using (var zip = ZipFile.OpenRead(nupkg))
+        {
+            check(Path.GetFileName(nupkg) == "LocalExile.Client.Sdk.1.3.0.nupkg"
+                && zip.GetEntry("LocalExile.Client.Sdk.nuspec") is not null
+                && zip.GetEntry("lib/net10.0/LocalExile.Client.Sdk.dll") is not null
+                && zip.GetEntry("lib/net10.0/LocalExile.Client.Sdk.xml") is not null,
+                "CreateSdkFeedPackage packs installed LocalExile.Client.Sdk.dll into a valid local .nupkg feed");
+        }
+
+        // Stub dotnet runner verifies MSBuild args and emits loottools.Client.dll into ModClientOutput.
+        IReadOnlyList<string>? capturedArgs = null;
+        using var staged = await NativeModsSourceBuilder.StageBuiltSourceClientAsync(root, "loottools", runDotnet: (_, args, _) =>
+        {
+            capturedArgs = args;
+            string? outArg = args.FirstOrDefault(a => a.StartsWith("-p:ModClientOutput=", StringComparison.Ordinal));
+            string outDir = outArg!["-p:ModClientOutput=".Length..];
+            Directory.CreateDirectory(outDir);
+            File.WriteAllText(Path.Combine(outDir, "loottools.Client.dll"), "compiled-client-dll");
+            return Task.FromResult((0, "Build succeeded."));
+        });
+
+        check(staged.Status == ClientBuildStatus.Staged
+            && staged.StagedPackageDir is not null
+            && capturedArgs is not null
+            && capturedArgs.Any(a => a.StartsWith("-p:ClientSdkFeed=", StringComparison.Ordinal))
+            && capturedArgs.Any(a => a.StartsWith("-p:RestoreAdditionalProjectSources=", StringComparison.Ordinal))
+            && capturedArgs.Contains("-p:NoWarn=NU1603")
+            && File.Exists(Path.Combine(staged.StagedPackageDir!, "loottools.Client.dll"))
+            && File.Exists(Path.Combine(staged.StagedPackageDir!, "client-assets", "Metadata", "UI", "Mods", "LootTools", "Panel.ui")),
+            "StageBuiltSourceClientAsync compiles Client/*.csproj via local SDK feed and stages assembly + payloadDir");
+
+        // Deploy staged client half into Client/Mods/loottools/ and verify ledger + IsClientHalfInstalled + FindMissingClientHalves
+        string binDir = Path.Combine(root, "Mods", "Binaries", "loottools");
+        Directory.CreateDirectory(binDir);
+        File.Copy(Path.Combine(srcMod, "mod.json"), Path.Combine(binDir, "mod.json"));
+        File.WriteAllText(Path.Combine(binDir, "loottools.dll"), "server-dll");
+        check(NativeModsClientStore.FindMissingClientHalves(root).SequenceEqual(["Loot Tools"]),
+            "FindMissingClientHalves detects enabled dual-side mod before client half is deployed");
+
+        var deploy = NativeModsClientStore.DeployClientHalf(staged.StagedPackageDir!, root);
+        var summary = NativeModsClientStore.ReadNativeClientSummary(binDir);
+        check(deploy.Succeeded
+            && NativeModsClientStore.IsClientHalfInstalled(root, "loottools", summary)
+            && File.Exists(Path.Combine(clientDir, "Mods", "loottools", "loottools.Client.dll"))
+            && File.Exists(Path.Combine(clientDir, "Mods", "loottools", "files", "metadata", "ui", "mods", "loottools", "panel.ui"))
+            && WaypointModInstaller.ReadLedger(root).Mods.Any(m => m.Id == "loottools")
+            && NativeModsClientStore.FindMissingClientHalves(root).Count == 0,
+            "Deploying source-built client half populates Client/Mods/<id>/, overlays, ledger, and clears missing-client detection");
+
+        // Mod without payloadDir where default "client" collides with C# "Client/" project folder must NOT stage .csproj/.cs as payload.
+        string asmOnlySrc = Path.Combine(root, "Mods", "Source", "asmonly");
+        Directory.CreateDirectory(Path.Combine(asmOnlySrc, "Client"));
+        File.WriteAllText(Path.Combine(asmOnlySrc, "Client", "AsmOnly.Client.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\" />");
+        File.WriteAllText(Path.Combine(asmOnlySrc, "Client", "Mod.cs"), "// source");
+        File.WriteAllText(Path.Combine(asmOnlySrc, "mod.json"), """
+        {
+          "id": "asmonly",
+          "name": "Assembly Only",
+          "version": "1.0.0",
+          "kind": "feature",
+          "compatibleClientVersions": ["0.7.1-beta"],
+          "nativeClient": {
+            "required": false,
+            "sdkVersionRange": ">=1.2.3 <2.0.0",
+            "assembly": "asmonly.Client.dll"
+          }
+        }
+        """);
+        using var asmOnlyStaged = await NativeModsSourceBuilder.StageBuiltSourceClientAsync(root, "asmonly", runDotnet: (_, args, _) =>
+        {
+            string outDir = args.First(a => a.StartsWith("-p:ModClientOutput=", StringComparison.Ordinal))["-p:ModClientOutput=".Length..];
+            Directory.CreateDirectory(outDir);
+            File.WriteAllText(Path.Combine(outDir, "asmonly.Client.dll"), "compiled-asmonly-dll");
+            return Task.FromResult((0, "Build succeeded."));
+        });
+        var asmAudit = NativeModsClientStore.AuditPackage(asmOnlyStaged.StagedPackageDir!, root);
+        check(asmOnlyStaged.Status == ClientBuildStatus.Staged
+            && !Directory.Exists(Path.Combine(asmOnlyStaged.StagedPackageDir!, "client"))
+            && asmAudit.Succeeded,
+            "Default payloadDir 'client' does not copy C# Client/ project files as raw client payload");
+
+        // Compiler failure returns Failed with captured BuildOutput.
+        using var failedBuild = await NativeModsSourceBuilder.StageBuiltSourceClientAsync(root, "loottools", runDotnet: (_, _, _) =>
+            Task.FromResult((1, "error CS1002: ; expected")));
+        check(failedBuild.Status == ClientBuildStatus.Failed
+            && failedBuild.BuildOutput is not null
+            && failedBuild.BuildOutput.Contains("CS1002", StringComparison.Ordinal),
+            "Failed client dotnet build surfaces Failed status and preserves compiler output");
+    }
+
+    private static async Task RunSdkAutoUpdateChecksAsync(string nmRoot, Action<bool, string> check)
+    {
+        // SemVerRange parsing: compound ranges, caret, tilde, wildcard, whitespace after operator, OR clauses
+        check(SemVerRange.TryParse(">=1.3.0 <2.0.0", out var r13) && r13 is not null
+            && !r13.IsSatisfiedBy(SemVer.Parse("1.2.4"))
+            && r13.IsSatisfiedBy(SemVer.Parse("1.3.0"))
+            && !r13.IsSatisfiedBy(SemVer.Parse("2.0.0")),
+            "SemVerRange evaluates >=1.3.0 <2.0.0 accurately across 1.2.4, 1.3.0, and 2.0.0");
+        check(SemVerRange.TryParse(">= 1.3.0 < 2.0.0", out var rSpaced) && rSpaced is not null
+            && rSpaced.IsSatisfiedBy(SemVer.Parse("1.3.0")) && !rSpaced.IsSatisfiedBy(SemVer.Parse("1.2.4")),
+            "SemVerRange accepts whitespace between comparator operator and version");
+        check(SemVerRange.TryParse("^1.3.0", out var rCaret) && rCaret is not null
+            && rCaret.IsSatisfiedBy(SemVer.Parse("1.9.0")) && !rCaret.IsSatisfiedBy(SemVer.Parse("1.2.4")) && !rCaret.IsSatisfiedBy(SemVer.Parse("2.0.0")),
+            "SemVerRange evaluates caret (^1.3.0) ranges");
+        check(SemVerRange.TryParse("*", out var rAny) && rAny is not null && rAny.IsSatisfiedBy(SemVer.Parse("1.2.4")),
+            "SemVerRange evaluates wildcard (*) ranges");
+        check(SemVerRange.TryParse(">=1.2.0 <1.2.4 || >=1.3.0 <2.0.0", out var rOr) && rOr is not null
+            && !rOr.IsSatisfiedBy(SemVer.Parse("1.2.4")) && rOr.IsSatisfiedBy(SemVer.Parse("1.3.0")),
+            "SemVerRange evaluates || compound OR ranges");
+        check(!SemVerRange.TryParse("not-a-range", out _),
+            "SemVerRange rejects malformed range strings");
+
+        // ParseReleases & SelectLatestCompatible: ignores drafts & prereleases, selects highest matching release
+        const string releasesJson = """
+        [
+          {
+            "tag_name": "1.4.0-rc.1",
+            "prerelease": true,
+            "draft": false,
+            "html_url": "https://github.com/LocalExile/LocalExile-ClientExtender/releases/tag/1.4.0-rc.1",
+            "assets": [{ "name": "LECE-win-x64-v1.4.0-rc.1.zip", "browser_download_url": "https://example.invalid/1.4.0-rc.1.zip", "size": 1000 }]
+          },
+          {
+            "tag_name": "1.5.0",
+            "prerelease": false,
+            "draft": true,
+            "html_url": "https://github.com/LocalExile/LocalExile-ClientExtender/releases/tag/1.5.0",
+            "assets": [{ "name": "LECE-win-x64-v1.5.0.zip", "browser_download_url": "https://example.invalid/1.5.0.zip", "size": 1000 }]
+          },
+          {
+            "tag_name": "1.3.0",
+            "prerelease": false,
+            "draft": false,
+            "html_url": "https://github.com/LocalExile/LocalExile-ClientExtender/releases/tag/1.3.0",
+            "assets": [{ "name": "LECE-win-x64-v1.3.0.zip", "browser_download_url": "https://example.invalid/1.3.0.zip", "size": 1000 }]
+          },
+          {
+            "tag_name": "1.2.4",
+            "prerelease": false,
+            "draft": false,
+            "html_url": "https://github.com/LocalExile/LocalExile-ClientExtender/releases/tag/1.2.4",
+            "assets": [{ "name": "LECE-win-x64-v1.2.4.zip", "browser_download_url": "https://example.invalid/1.2.4.zip", "size": 1000 }]
+          }
+        ]
+        """;
+        var parsedReleases = NativeModsReleases.ParseReleases(releasesJson);
+        check(parsedReleases.Count == 4 && parsedReleases[0].IsPrerelease && parsedReleases[1].IsDraft && !parsedReleases[2].IsPrerelease,
+            "NativeModsReleases.ParseReleases parses GitHub /releases JSON including prerelease and draft flags");
+        var picked130 = NativeModsReleases.SelectLatestCompatible(parsedReleases, [SemVerRange.Parse(">=1.3.0 <2.0.0")]);
+        check(picked130 is { Version: "1.3.0" },
+            "SelectLatestCompatible skips draft 1.5.0 and prerelease 1.4.0-rc.1 and picks 1.3.0");
+
+        // Build synthetic 1.2.4 and 1.3.0 LECE bundles
+        string MakeBundleDir(string version, string marker)
+        {
+            string dir = Path.Combine(nmRoot, "lece-dist-" + version);
+            Directory.CreateDirectory(Path.Combine(dir, "addresses"));
+            File.WriteAllText(Path.Combine(dir, "LocalExile.ClientHost.dll"), "shim-" + marker);
+            File.WriteAllText(Path.Combine(dir, "version.dll"), "proxy-" + marker);
+            File.WriteAllText(Path.Combine(dir, "hostfxr.dll"), "hostfxr-" + marker);
+            File.WriteAllText(Path.Combine(dir, "coreclr.dll"), "coreclr-" + marker);
+            File.WriteAllText(Path.Combine(dir, "LocalExile.Client.Host.dll"), "host-" + marker);
+            File.WriteAllText(Path.Combine(dir, "LocalExile.Client.Host.runtimeconfig.json"), "{}");
+            File.WriteAllText(Path.Combine(dir, "addresses", "3.29.3d.json"), "{}");
+            File.WriteAllText(Path.Combine(dir, "version.txt"), version);
+            return dir;
+        }
+
+        string dist124 = MakeBundleDir("1.2.4", "1.2.4");
+        string dist130 = MakeBundleDir("1.3.0", "1.3.0");
+
+        string sdkCheckout = Path.Combine(nmRoot, "sdk-checkout");
+        string sdkClientDir = Path.Combine(sdkCheckout, "Client");
+        Directory.CreateDirectory(sdkClientDir);
+        File.WriteAllBytes(Path.Combine(sdkClientDir, "Game.exe"), BuildSyntheticPe32Plus());
+        File.WriteAllBytes(Path.Combine(sdkClientDir, "Game.patched.exe"), BuildSyntheticPe32Plus());
+
+        var prevOverride = ClientLocator.BuildOverride;
+        ClientLocator.BuildOverride = _ => "3.29.3d";
+        using var dummyHttp = new System.Net.Http.HttpClient();
+        var syntheticPatcher = new ClientPatcherBridge(allowSynthetic: true);
+        try
+        {
+            // Install initial LECE 1.2.4 in Proxy mode
+            var staged124 = NativeModsReleases.StageLocalDirectory(dist124);
+            var initInstall = await NativeModsExtender.InstallAsync(sdkCheckout, staged124, ExtenderInstallMode.ProxyVersionDll, optedIn: true, isReleaseInstall: false, syntheticPatcher);
+            check(initInstall.Succeeded && WaypointExtenderManager.ReadState(sdkCheckout)?.ExtenderVersion == "1.2.4",
+                "Initial LECE 1.2.4 installs and records version 1.2.4 in .extender-state.json");
+
+            // Add an enabled mod satisfied by 1.2.4 (>=1.0.0 <2.0.0) and a DISABLED mod requiring >=2.0.0 (disabled mods must not trigger update)
+            string oldModDir = Path.Combine(sdkClientDir, "Mods", "compat-mod");
+            Directory.CreateDirectory(oldModDir);
+            File.WriteAllText(Path.Combine(oldModDir, "mod.json"), """
+            { "id": "compat-mod", "name": "Compat Mod", "version": "1.0.0", "enabled": true,
+              "nativeClient": { "required": true, "sdkVersionRange": ">=1.0.0 <2.0.0" } }
+            """);
+            string disabledModDir = Path.Combine(sdkClientDir, "Mods", "future-off-mod");
+            Directory.CreateDirectory(disabledModDir);
+            File.WriteAllText(Path.Combine(disabledModDir, "mod.json"), """
+            { "id": "future-off-mod", "name": "Future Off Mod", "version": "1.0.0", "enabled": false,
+              "nativeClient": { "required": true, "sdkVersionRange": ">=2.0.0 <3.0.0" } }
+            """);
+
+            // No-op when installed 1.2.4 already satisfies all enabled mods (must NOT call listReleases)
+            int listCalls = 0;
+            var noop = await NativeModsSdkCompatibility.EnsureCompatibleExtenderAsync(
+                sdkCheckout, ExtenderInstallMode.ProxyVersionDll, optedIn: true, isReleaseInstall: false, dummyHttp,
+                patcher: syntheticPatcher,
+                listReleases: _ => { listCalls++; return Task.FromResult(parsedReleases); });
+            check(noop.Outcome == SdkEnsureOutcome.AlreadySatisfied && listCalls == 0,
+                "EnsureCompatibleExtenderAsync is a no-op with zero network calls when installed LECE already satisfies all enabled mods");
+
+            // Offline error handling when incoming mod requires >=1.3.0 <2.0.0
+            var incoming130 = new ModSdkRequirement("new-mod", "New Mod", ">=1.3.0 <2.0.0", Required: true);
+            var offline = await NativeModsSdkCompatibility.EnsureCompatibleExtenderAsync(
+                sdkCheckout, ExtenderInstallMode.ProxyVersionDll, optedIn: true, isReleaseInstall: false, dummyHttp,
+                incomingMod: incoming130,
+                patcher: syntheticPatcher,
+                listReleases: _ => throw new System.Net.Http.HttpRequestException("offline"));
+            check(offline.Outcome == SdkEnsureOutcome.OfflineOrDownloadFailed
+                && offline.Message is { Length: > 0 }
+                && WaypointExtenderManager.ReadState(sdkCheckout)?.ExtenderVersion == "1.2.4",
+                "Offline failure returns OfflineOrDownloadFailed gracefully and leaves LECE 1.2.4 intact");
+
+            // Multi-mod conflict detection: compat-mod narrowed to >=1.2.0 <1.3.0 vs incoming >=1.3.0 <2.0.0
+            File.WriteAllText(Path.Combine(oldModDir, "mod.json"), """
+            { "id": "compat-mod", "name": "Compat Mod", "version": "1.0.0", "enabled": true,
+              "nativeClient": { "required": true, "sdkVersionRange": ">=1.2.0 <1.3.0" } }
+            """);
+            var conflict = await NativeModsSdkCompatibility.EnsureCompatibleExtenderAsync(
+                sdkCheckout, ExtenderInstallMode.ProxyVersionDll, optedIn: true, isReleaseInstall: false, dummyHttp,
+                incomingMod: incoming130,
+                patcher: syntheticPatcher,
+                listReleases: _ => Task.FromResult(parsedReleases));
+            check(conflict.Outcome == SdkEnsureOutcome.NoCompatibleRelease
+                && conflict.Message!.Contains("Compat Mod", StringComparison.Ordinal)
+                && conflict.Message.Contains("New Mod", StringComparison.Ordinal)
+                && WaypointExtenderManager.ReadState(sdkCheckout)?.ExtenderVersion == "1.2.4",
+                "Incompatible multi-mod SDK ranges report a clear conflict naming both mods without mutating LECE");
+
+            // Multi-mod range intersection: compat-mod (>=1.0.0 <1.4.0) + incoming (>=1.3.0 <2.0.0) with 1.4.0 also published -> picks 1.3.0 (not 1.4.0)
+            File.WriteAllText(Path.Combine(oldModDir, "mod.json"), """
+            { "id": "compat-mod", "name": "Compat Mod", "version": "1.0.0", "enabled": true,
+              "nativeClient": { "required": true, "sdkVersionRange": ">=1.0.0 <1.4.0" } }
+            """);
+            var releasesWith140 = parsedReleases.Concat([
+                new NativeModsReleaseInfo("1.4.0", "1.4.0", "https://example.invalid/1.4.0", "LECE-win-x64-v1.4.0.zip", "https://example.invalid/1.4.0.zip", null, null, 1000)
+            ]).ToArray();
+            string? downloadedVersion = null;
+            var updated = await NativeModsSdkCompatibility.EnsureCompatibleExtenderAsync(
+                sdkCheckout, ExtenderInstallMode.ProxyVersionDll, optedIn: true, isReleaseInstall: false, dummyHttp,
+                incomingMod: incoming130,
+                patcher: syntheticPatcher,
+                listReleases: _ => Task.FromResult<IReadOnlyList<NativeModsReleaseInfo>>(releasesWith140),
+                downloadAndStage: (rel, _, _) =>
+                {
+                    downloadedVersion = rel.Version;
+                    return Task.FromResult(NativeModsReleases.StageLocalDirectory(dist130, rel.Version));
+                });
+            check(updated.Outcome == SdkEnsureOutcome.Updated
+                && downloadedVersion == "1.3.0"
+                && updated.PreviousVersion == "1.2.4"
+                && updated.InstalledVersion == "1.3.0"
+                && WaypointExtenderManager.ReadState(sdkCheckout)?.ExtenderVersion == "1.3.0"
+                && File.ReadAllText(WaypointExtenderManager.GetNativeShimPath(sdkCheckout)) == "shim-1.3.0"
+                && NativeModsSdkCompatibility.IsInstalledVersionSatisfied(sdkCheckout, ">=1.3.0 <2.0.0"),
+                "EnsureCompatibleExtenderAsync auto-updates LECE 1.2.4 -> 1.3.0 honoring multi-mod intersection and persists .extender-state.json");
+
+            // Now that 1.3.0 is installed, calling again with incoming >=1.3.0 <2.0.0 is an instant no-op
+            int callsAfter = 0;
+            var afterUpdate = await NativeModsSdkCompatibility.EnsureCompatibleExtenderAsync(
+                sdkCheckout, ExtenderInstallMode.ProxyVersionDll, optedIn: true, isReleaseInstall: false, dummyHttp,
+                incomingMod: incoming130,
+                patcher: syntheticPatcher,
+                listReleases: _ => { callsAfter++; return Task.FromResult(parsedReleases); });
+            check(afterUpdate.Outcome == SdkEnsureOutcome.AlreadySatisfied && callsAfter == 0,
+                "After auto-update to 1.3.0, re-checking >=1.3.0 <2.0.0 succeeds immediately with zero network calls");
+
+            // Never silently downgrade installed 1.3.0 when a mod only supports <1.3.0
+            var oldOnly = new ModSdkRequirement("legacy-mod", "Legacy Mod", ">=1.2.0 <1.3.0", Required: true);
+            var noDowngrade = await NativeModsSdkCompatibility.EnsureCompatibleExtenderAsync(
+                sdkCheckout, ExtenderInstallMode.ProxyVersionDll, optedIn: true, isReleaseInstall: false, dummyHttp,
+                incomingMod: oldOnly,
+                patcher: syntheticPatcher,
+                listReleases: _ => Task.FromResult(parsedReleases));
+            check(noDowngrade.Outcome == SdkEnsureOutcome.NoCompatibleRelease
+                && WaypointExtenderManager.ReadState(sdkCheckout)?.ExtenderVersion == "1.3.0",
+                "EnsureCompatibleExtenderAsync refuses to silently downgrade installed LECE 1.3.0 to 1.2.4");
+
+            // Unreleased SDK requirement reports NoCompatibleRelease with latest published version
+            var futureMod = new ModSdkRequirement("future-mod", "Future Mod", ">=2.0.0 <3.0.0", Required: true);
+            var unreleased = await NativeModsSdkCompatibility.EnsureCompatibleExtenderAsync(
+                sdkCheckout, ExtenderInstallMode.ProxyVersionDll, optedIn: true, isReleaseInstall: false, dummyHttp,
+                incomingMod: futureMod,
+                patcher: syntheticPatcher,
+                listReleases: _ => Task.FromResult(parsedReleases));
+            check(unreleased.Outcome == SdkEnsureOutcome.NoCompatibleRelease
+                && unreleased.Message!.Contains("1.3.0", StringComparison.Ordinal),
+                "Unreleased SDK range reports NoCompatibleRelease mentioning latest published version");
+        }
+        finally
+        {
+            ClientLocator.BuildOverride = prevOverride;
+        }
     }
 
     private static byte[] BuildSingleRowDatc64(Dat64TableSchema schema)

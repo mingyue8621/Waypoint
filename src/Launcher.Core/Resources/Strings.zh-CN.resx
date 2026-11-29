@@ -282,6 +282,9 @@
   <data name="Text_072da57facdc" xml:space="preserve">
     <value>词缀</value>
   </data>
+  <data name="Text_073b8cce21dd" xml:space="preserve">
+    <value>Client/Mods 中缺少 LECE 客户端部分。请重新安装此模组以恢复。</value>
+  </data>
   <data name="Text_07607d609f9a" xml:space="preserve">
     <value>照明</value>
   </data>
@@ -837,6 +840,9 @@
   <data name="Text_14d7c23a4bfa" xml:space="preserve">
     <value>掉落物品获得一条源自传奇物品词缀的额外固定词缀。</value>
   </data>
+  <data name="Text_14e4872ee88d" xml:space="preserve">
+    <value>正在构建客户端…</value>
+  </data>
   <data name="Text_1509f561f241" xml:space="preserve">
     <value>保存</value>
   </data>
@@ -857,6 +863,9 @@
   </data>
   <data name="Text_157d59dc4b73" xml:space="preserve">
     <value>{0} 没有完整复制。</value>
+  </data>
+  <data name="Text_1586ed12b1a4" xml:space="preserve">
+    <value>在 {0} 中找到多个客户端项目。</value>
   </data>
   <data name="Text_158b8358f7e4" xml:space="preserve">
     <value>搜索未能完成：</value>
@@ -968,6 +977,9 @@
   </data>
   <data name="Text_1842c8d229bc" xml:space="preserve">
     <value>Gateway 在上一次重载事件后重新开始监听。如果游戏回到了登录界面，请重新登录。</value>
+  </data>
+  <data name="Text_18599085ee57" xml:space="preserve">
+    <value>部分已启用的 LECE 模组尚未安装客户端部分（{0}）。请在“模组”中构建或重新安装它们，以便 LECE 加载。</value>
   </data>
   <data name="Text_18c4b2ee4ff8" xml:space="preserve">
     <value>供外部 AI 客户端连接的本机 HTTP 端口。</value>
@@ -1937,6 +1949,9 @@
   <data name="Text_2f1395cf5579" xml:space="preserve">
     <value>设置密码…</value>
   </data>
+  <data name="Text_2f23d34fe873" xml:space="preserve">
+    <value>{0} 需要 LECE（LocalExile 客户端扩展）才能构建其客户端部分。请先在“设置”中安装 LECE。</value>
+  </data>
   <data name="Text_2f35055d7f7e" xml:space="preserve">
     <value>问候</value>
   </data>
@@ -2189,6 +2204,9 @@
   </data>
   <data name="Text_35a86201334e" xml:space="preserve">
     <value>正在检查 Python 3.9+ 和 Frida，不会安装任何包。</value>
+  </data>
+  <data name="Text_35c9cf2ac6be" xml:space="preserve">
+    <value>已构建 {0} 的服务端部分；由于未安装 LECE，已跳过 LECE 客户端部分。</value>
   </data>
   <data name="Text_35dd8b832082" xml:space="preserve">
     <value>显示 Waypoint</value>
@@ -2487,6 +2505,9 @@
   </data>
   <data name="Text_3d31dc6f3ec1" xml:space="preserve">
     <value>当前赛季尚未使用此名称。</value>
+  </data>
+  <data name="Text_3d36dfc66495" xml:space="preserve">
+    <value>构建 {0} 的 LECE 客户端部分失败：{1}</value>
   </data>
   <data name="Text_3d487cea417c" xml:space="preserve">
     <value> · 已跟踪的文件无修改</value>
@@ -2995,6 +3016,9 @@
   <data name="Text_4a84639bfc72" xml:space="preserve">
     <value>先安装其余部分，稍后再添加客户端</value>
   </data>
+  <data name="Text_4a8bfaf243f0" xml:space="preserve">
+    <value>{1} 中的客户端程序集名称“{0}”无效。</value>
+  </data>
   <data name="Text_4a963bc2fea4" xml:space="preserve">
     <value>猎魔</value>
   </data>
@@ -3082,6 +3106,9 @@
   <data name="Text_4ccbd3505c23" xml:space="preserve">
     <value>复制：正在使用的文件夹会得到自己的副本，{0:0.#} GB。</value>
   </data>
+  <data name="Text_4cd7d1942b15" xml:space="preserve">
+    <value>已安装的 LECE {0} 不满足 {1}，且无法连接 GitHub 进行更新：{2}</value>
+  </data>
   <data name="Text_4cda809eee92" xml:space="preserve">
     <value>正在构建所选修订版本</value>
   </data>
@@ -3147,6 +3174,9 @@
   </data>
   <data name="Text_4df57ea533cf" xml:space="preserve">
     <value>正在检查恢复</value>
+  </data>
+  <data name="Text_4df8187f0b8a" xml:space="preserve">
+    <value>LECE 客户端部分未构建</value>
   </data>
   <data name="Text_4df9939944a7" xml:space="preserve">
     <value>摆放</value>
@@ -3594,6 +3624,9 @@
   <data name="Text_59f006d63bd0" xml:space="preserve">
     <value>秒</value>
   </data>
+  <data name="Text_59f526fe617f" xml:space="preserve">
+    <value>不支持重定向的模组路径。</value>
+  </data>
   <data name="Text_59fc6e9d24f1" xml:space="preserve">
     <value>游戏正在运行。请先关闭游戏，再停止或重启服务。</value>
   </data>
@@ -3632,6 +3665,9 @@
   </data>
   <data name="Text_5b18a6940649" xml:space="preserve">
     <value>再次输入密码</value>
+  </data>
+  <data name="Text_5b50fa24b837" xml:space="preserve">
+    <value>没有已发布的 LECE 发行版满足 {0}（最新发布版本：{1}）。</value>
   </data>
   <data name="Text_5b546022750c" xml:space="preserve">
     <value>错误详情</value>
@@ -3689,6 +3725,9 @@
   </data>
   <data name="Text_5cc72d6218d1" xml:space="preserve">
     <value>此源码副本的账号、角色和已保存的进度。存档恢复和模组选择是各自独立的操作。</value>
+  </data>
+  <data name="Text_5cdbc37b1948" xml:space="preserve">
+    <value>无法下载 LECE {0}：{1}</value>
   </data>
   <data name="Text_5d1765a3435c" xml:space="preserve">
     <value>请在 --repo 后指定一个文件夹。</value>
@@ -4191,6 +4230,9 @@
   <data name="Text_68fce9b8e435" xml:space="preserve">
     <value>浅色、深色或跟随 Windows 的外观；配色方案、自定义颜色和阅读偏好。</value>
   </data>
+  <data name="Text_690749fdd0a7" xml:space="preserve">
+    <value>有 {0} 个已启用的 LECE 模组缺少客户端部分。请点击“构建”（或“更多 → 构建全部模组”）进行编译和安装。</value>
+  </data>
   <data name="Text_691145a11e9f" xml:space="preserve">
     <value>{0} 个仓库页</value>
   </data>
@@ -4280,6 +4322,9 @@
   </data>
   <data name="Text_6bb4fd6d399a" xml:space="preserve">
     <value>删除所选备份</value>
+  </data>
+  <data name="Text_6bcc57656e43" xml:space="preserve">
+    <value>构建 {0} 的 LECE 客户端部分失败。</value>
   </data>
   <data name="Text_6be75605dc98" xml:space="preserve">
     <value>补给</value>
@@ -4649,6 +4694,9 @@
   </data>
   <data name="Text_76900f1bfd16" xml:space="preserve">
     <value>返回</value>
+  </data>
+  <data name="Text_76a37b2e6ab8" xml:space="preserve">
+    <value>{0} 声明了客户端程序集 {1}，但在 Mods/Source/{2}/Client 中未找到客户端项目。</value>
   </data>
   <data name="Text_76b01c51cc02" xml:space="preserve">
     <value>升华</value>
@@ -5466,6 +5514,9 @@
   <data name="Text_8b5ad58d76bc" xml:space="preserve">
     <value>你的角色会原样保留在 {0} 中。Waypoint 不会再提示把它们带到此发布版。</value>
   </data>
+  <data name="Text_8b6cc0dbabb7" xml:space="preserve">
+    <value>构建 LECE 客户端部分</value>
+  </data>
   <data name="Text_8b78b90078b1" xml:space="preserve">
     <value>可填写 Mods ID 或其开头，如 LevelRequirementOverride；用 stat: 匹配属性 ID 片段，如 stat:in_radius；用 class: 指定词缀仅适用于原类别的装备，如 class:UtilityFlask。默认排除与原物品绑定的效果，包括范围珠宝、天赋树、按索引授予的辅助技能、特定传奇效果，以及药剂、魔法符、地图和遗物的专属词缀。</value>
   </data>
@@ -5619,6 +5670,9 @@
   <data name="Text_8f496f16c1af" xml:space="preserve">
     <value>将显示的行复制到剪贴板</value>
   </data>
+  <data name="Text_8f8c5673af54" xml:space="preserve">
+    <value>以下模组声明了无效的 LECE sdkVersionRange：{0}。</value>
+  </data>
   <data name="Text_8fa0453793e2" xml:space="preserve">
     <value>请选择简单的路径：可以包含空格，但不能包含 &amp; | &lt; &gt; ^ % ! 或引号。</value>
   </data>
@@ -5727,6 +5781,9 @@
   <data name="Text_92f0131f4770" xml:space="preserve">
     <value>将 Waypoint 可编辑的所有设置恢复为默认值吗？</value>
   </data>
+  <data name="Text_92f224a1cae1" xml:space="preserve">
+    <value>已跳过 {0} 的 LECE 客户端部分：Client 文件夹是一个链接。</value>
+  </data>
   <data name="Text_92fef4d42c37" xml:space="preserve">
     <value>请构建此模组或安装其 DLL。</value>
   </data>
@@ -5775,6 +5832,9 @@
   </data>
   <data name="Text_93f25877bb69" xml:space="preserve">
     <value>安装前设置不可用</value>
+  </data>
+  <data name="Text_9411c675ea29" xml:space="preserve">
+    <value>正在将 LECE 更新至 {0}…</value>
   </data>
   <data name="Text_941354e5e8d5" xml:space="preserve">
     <value>房间内</value>
@@ -5862,6 +5922,9 @@
   </data>
   <data name="Text_95fdf5d70d75" xml:space="preserve">
     <value>染色</value>
+  </data>
+  <data name="Text_9623a9ebdc09" xml:space="preserve">
+    <value>缺少 LECE 客户端部分</value>
   </data>
   <data name="Text_962ebe576545" xml:space="preserve">
     <value>首个本地账号</value>
@@ -6078,6 +6141,9 @@
   <data name="Text_9acf715d90c1" xml:space="preserve">
     <value>夺宝</value>
   </data>
+  <data name="Text_9ae110e1671a" xml:space="preserve">
+    <value>已将 LECE 从 {0} 更新至 {1}。</value>
+  </data>
   <data name="Text_9ae7976ac3c8" xml:space="preserve">
     <value>该程序不存在</value>
   </data>
@@ -6168,6 +6234,9 @@
   <data name="Text_9caf4f258c84" xml:space="preserve">
     <value>构建此源码项目。</value>
   </data>
+  <data name="Text_9ce6564e9d7d" xml:space="preserve">
+    <value>LECE 客户端部分尚未构建。点击“构建”以编译并安装它。</value>
+  </data>
   <data name="Text_9cea69fd345a" xml:space="preserve">
     <value>窗口控制按钮</value>
   </data>
@@ -6242,6 +6311,9 @@
   </data>
   <data name="Text_9e53c1bd5c4a" xml:space="preserve">
     <value>此 LocalExile 源码副本提供的玩法系统。</value>
+  </data>
+  <data name="Text_9e74c6942218" xml:space="preserve">
+    <value>正在 GitHub 上检查兼容的 LECE 发行版…</value>
   </data>
   <data name="Text_9e86248cf235" xml:space="preserve">
     <value>里程碑</value>
@@ -7023,6 +7095,12 @@
   <data name="Text_b29deff122c6" xml:space="preserve">
     <value>切换分支和拉取请求需要带 git 的 LocalExile 副本。此文件夹是发行版。请打开一个 git 文件夹，或安装一个新副本。</value>
   </data>
+  <data name="Text_b2a131191189" xml:space="preserve">
+    <value>耐心订单成交速度</value>
+  </data>
+  <data name="Text_b2a8fa36ca9c" xml:space="preserve">
+    <value>正在将 LECE 更新至 {0}（{1:P0}）…</value>
+  </data>
   <data name="Text_b2ab0c098068" xml:space="preserve">
     <value>物品上已有同组的另一个词缀：游戏不会让两者同时出现。</value>
   </data>
@@ -7116,6 +7194,9 @@
   <data name="Text_b5022456bffb" xml:space="preserve">
     <value>滚动到每一条新行</value>
   </data>
+  <data name="Text_b514afd8d166" xml:space="preserve">
+    <value>{0} 需要 LECE SDK {1}，已安装的 LECE {2} 不满足此要求。请先在“设置”中更新 LECE。</value>
+  </data>
   <data name="Text_b56248bed490" xml:space="preserve">
     <value>{0} 需要 LECE（LocalExile 客户端扩展），但它在“设置”中当前处于关闭状态。是否立即启用 LECE？</value>
   </data>
@@ -7124,6 +7205,9 @@
   </data>
   <data name="Text_b588f80b6484" xml:space="preserve">
     <value>打开失败阶段的日志</value>
+  </data>
+  <data name="Text_b592bf7ecf83" xml:space="preserve">
+    <value>已启用的模组需要互不兼容的 LECE SDK 版本（{0}）。没有已发布的 LECE 发行版能同时满足它们。</value>
   </data>
   <data name="Text_b5c120b316c2" xml:space="preserve">
     <value>已保存</value>
@@ -8586,6 +8670,9 @@ Gateway 最近报告的事件。打开 Gateway 输出查看详情。</value>
   <data name="Text_dcd1d5223f73" xml:space="preserve">
     <value>名称</value>
   </data>
+  <data name="Text_dce91f3460c6" xml:space="preserve">
+    <value>已安装的 LECE {0} 高于 {1} 所支持的版本；不会自动降级。</value>
+  </data>
   <data name="Text_dcedba2939b9" xml:space="preserve">
     <value>原始客户端</value>
   </data>
@@ -8775,6 +8862,9 @@ Gateway 最近报告的事件。打开 Gateway 输出查看详情。</value>
   </data>
   <data name="Text_e16a630a20a6" xml:space="preserve">
     <value>在侧边栏添加“简易 | 高级”切换开关。高级模式将“开始游戏”替换为“控制”，并增加“版本”、性能和服务器耗时。</value>
+  </data>
+  <data name="Text_e190b604211e" xml:space="preserve">
+    <value>在 GitHub（{0}）上未找到兼容的 LECE 发行版。</value>
   </data>
   <data name="Text_e191eb56478e" xml:space="preserve">
     <value>勋章</value>
@@ -9201,6 +9291,9 @@ Gateway 最近报告的事件。打开 Gateway 输出查看详情。</value>
   </data>
   <data name="Text_eb9a7331b71c" xml:space="preserve">
     <value>机器人玩家</value>
+  </data>
+  <data name="Text_ebd8e04d9bc4" xml:space="preserve">
+    <value>无法读取 {0} 的 mod.json：{1}</value>
   </data>
   <data name="Text_ebe1b4195ee4" xml:space="preserve">
     <value>稍后完成</value>
@@ -9703,6 +9796,9 @@ Gateway 最近报告的事件。打开 Gateway 输出查看详情。</value>
   <data name="Text_f8774f0b8c25" xml:space="preserve">
     <value>使用 {0} 中的 LocalExile。</value>
   </data>
+  <data name="Text_f87acb46f2c1" xml:space="preserve">
+    <value>无法连接 GitHub 以为 {0} 下载兼容的 LECE 发行版：{1}</value>
+  </data>
   <data name="Text_f87d86195087" xml:space="preserve">
     <value>提交徽章文本</value>
   </data>
@@ -9891,6 +9987,9 @@ Gateway 最近报告的事件。打开 Gateway 输出查看详情。</value>
   </data>
   <data name="Text_fc1c076ae7f5" xml:space="preserve">
     <value>{0} 个账号。</value>
+  </data>
+  <data name="Text_fc3bb9d013f3" xml:space="preserve">
+    <value>构建 {0} 的 LECE 客户端项目未生成 {1}。</value>
   </data>
   <data name="Text_fc3ea4ecc38b" xml:space="preserve">
     <value>Waypoint 无法读取这个 LocalExile 支持的版本。请重新打开此窗口。</value>

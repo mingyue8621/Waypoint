@@ -288,6 +288,9 @@
   <data name="Text_072da57facdc" xml:space="preserve">
     <value>Modifiers</value>
   </data>
+  <data name="Text_073b8cce21dd" xml:space="preserve">
+    <value>LECE client half is missing from Client/Mods. Reinstall this mod to restore it.</value>
+  </data>
   <data name="Text_07607d609f9a" xml:space="preserve">
     <value>Lighting</value>
   </data>
@@ -855,6 +858,9 @@
   <data name="Text_14d7c23a4bfa" xml:space="preserve">
     <value>A dropped item gets a unique item's modifier as an extra implicit.</value>
   </data>
+  <data name="Text_14e4872ee88d" xml:space="preserve">
+    <value>Building client…</value>
+  </data>
   <data name="Text_1509f561f241" xml:space="preserve">
     <value>Save</value>
   </data>
@@ -875,6 +881,9 @@
   </data>
   <data name="Text_157d59dc4b73" xml:space="preserve">
     <value>{0} was not copied whole.</value>
+  </data>
+  <data name="Text_1586ed12b1a4" xml:space="preserve">
+    <value>Multiple client projects found in {0}.</value>
   </data>
   <data name="Text_158b8358f7e4" xml:space="preserve">
     <value>The search could not finish: </value>
@@ -989,6 +998,9 @@
   </data>
   <data name="Text_1842c8d229bc" xml:space="preserve">
     <value>Gateway began listening again after the previous reload event. Sign in again if the game returned to login.</value>
+  </data>
+  <data name="Text_18599085ee57" xml:space="preserve">
+    <value>Some enabled LECE mods have no client half installed ({0}). Build or reinstall them in Mods so LECE can load them.</value>
   </data>
   <data name="Text_18c4b2ee4ff8" xml:space="preserve">
     <value>Loopback HTTP port for external AI clients.</value>
@@ -1973,6 +1985,9 @@ Change location above to choose somewhere else.</value>
   <data name="Text_2f1395cf5579" xml:space="preserve">
     <value>Set password…</value>
   </data>
+  <data name="Text_2f23d34fe873" xml:space="preserve">
+    <value>{0} requires LECE (LocalExile Client Extender) to build its client half. Install LECE in Settings first.</value>
+  </data>
   <data name="Text_2f35055d7f7e" xml:space="preserve">
     <value>Greeting</value>
   </data>
@@ -2231,6 +2246,9 @@ This checkout has modified tracked files.</value>
   </data>
   <data name="Text_35a86201334e" xml:space="preserve">
     <value>Checking Python 3.9+ and Frida without installing packages.</value>
+  </data>
+  <data name="Text_35c9cf2ac6be" xml:space="preserve">
+    <value>Built server half of {0}; LECE client half was skipped because LECE is not installed.</value>
   </data>
   <data name="Text_35dd8b832082" xml:space="preserve">
     <value>Show Waypoint</value>
@@ -2541,6 +2559,9 @@ This checkout has modified tracked files.</value>
   </data>
   <data name="Text_3d31dc6f3ec1" xml:space="preserve">
     <value>This name is unused by your current leagues.</value>
+  </data>
+  <data name="Text_3d36dfc66495" xml:space="preserve">
+    <value>Failed to build LECE client half for {0}: {1}</value>
   </data>
   <data name="Text_3d487cea417c" xml:space="preserve">
     <value> · tracked files unchanged</value>
@@ -3061,6 +3082,9 @@ This checkout has modified tracked files.</value>
   <data name="Text_4a84639bfc72" xml:space="preserve">
     <value>Set up the rest now, and add the client later</value>
   </data>
+  <data name="Text_4a8bfaf243f0" xml:space="preserve">
+    <value>Invalid client assembly name '{0}' in {1}.</value>
+  </data>
   <data name="Text_4a963bc2fea4" xml:space="preserve">
     <value>Bestiary</value>
   </data>
@@ -3151,6 +3175,9 @@ This checkout has modified tracked files.</value>
   <data name="Text_4ccbd3505c23" xml:space="preserve">
     <value>Copy: the folder in use gets its own copy, {0:0.#} GB.</value>
   </data>
+  <data name="Text_4cd7d1942b15" xml:space="preserve">
+    <value>Installed LECE {0} does not satisfy {1}, and GitHub could not be reached to update it: {2}</value>
+  </data>
   <data name="Text_4cda809eee92" xml:space="preserve">
     <value>Building selected revision</value>
   </data>
@@ -3216,6 +3243,9 @@ This checkout has modified tracked files.</value>
   </data>
   <data name="Text_4df57ea533cf" xml:space="preserve">
     <value>Checking restore</value>
+  </data>
+  <data name="Text_4df8187f0b8a" xml:space="preserve">
+    <value>LECE client half not built</value>
   </data>
   <data name="Text_4df9939944a7" xml:space="preserve">
     <value>Placement</value>
@@ -3684,6 +3714,9 @@ Current saves are unchanged. This backup will no longer be available to restore.
   <data name="Text_59f006d63bd0" xml:space="preserve">
     <value>seconds</value>
   </data>
+  <data name="Text_59f526fe617f" xml:space="preserve">
+    <value>Redirected mod paths are not supported.</value>
+  </data>
   <data name="Text_59fc6e9d24f1" xml:space="preserve">
     <value>Game running. Close it before stopping or restarting services.</value>
   </data>
@@ -3722,6 +3755,9 @@ Current saves are unchanged. This backup will no longer be available to restore.
   </data>
   <data name="Text_5b18a6940649" xml:space="preserve">
     <value>Password again</value>
+  </data>
+  <data name="Text_5b50fa24b837" xml:space="preserve">
+    <value>No published LECE release satisfies {0} (latest published: {1}).</value>
   </data>
   <data name="Text_5b546022750c" xml:space="preserve">
     <value>Error details</value>
@@ -3782,6 +3818,9 @@ Current saves are unchanged. This backup will no longer be available to restore.
   </data>
   <data name="Text_5cc72d6218d1" xml:space="preserve">
     <value>Accounts, characters and saved progress for this checkout. Save restore and mod choices are separate actions.</value>
+  </data>
+  <data name="Text_5cdbc37b1948" xml:space="preserve">
+    <value>Could not download LECE {0}: {1}</value>
   </data>
   <data name="Text_5d1765a3435c" xml:space="preserve">
     <value>Supply one folder after --repo.</value>
@@ -4296,6 +4335,9 @@ Switching to it builds and runs that code on this computer with your rights, liv
   <data name="Text_68fce9b8e435" xml:space="preserve">
     <value>Light, dark or Windows appearance; color schemes, custom colors and reading preferences.</value>
   </data>
+  <data name="Text_690749fdd0a7" xml:space="preserve">
+    <value>{0} enabled LECE mod(s) are missing their client half. Click Build (or More → Build all mods) to compile and install them.</value>
+  </data>
   <data name="Text_691145a11e9f" xml:space="preserve">
     <value>{0} stash tabs</value>
   </data>
@@ -4385,6 +4427,9 @@ Switching to it builds and runs that code on this computer with your rights, liv
   </data>
   <data name="Text_6bb4fd6d399a" xml:space="preserve">
     <value>Delete selected backup</value>
+  </data>
+  <data name="Text_6bcc57656e43" xml:space="preserve">
+    <value>Failed to build LECE client half for {0}.</value>
   </data>
   <data name="Text_6be75605dc98" xml:space="preserve">
     <value>Supplies</value>
@@ -4763,6 +4808,9 @@ Switching to it builds and runs that code on this computer with your rights, liv
   </data>
   <data name="Text_76900f1bfd16" xml:space="preserve">
     <value>Back</value>
+  </data>
+  <data name="Text_76a37b2e6ab8" xml:space="preserve">
+    <value>{0} declares client assembly {1}, but no client project was found in Mods/Source/{2}/Client.</value>
   </data>
   <data name="Text_76b01c51cc02" xml:space="preserve">
     <value>Ascendancy</value>
@@ -5586,6 +5634,9 @@ Switching to it builds and runs that code on this computer with your rights, liv
   <data name="Text_8b5ad58d76bc" xml:space="preserve">
     <value>Your characters stay in {0}, as they are. Waypoint will not offer to bring them to this release again.</value>
   </data>
+  <data name="Text_8b6cc0dbabb7" xml:space="preserve">
+    <value>Build LECE client half</value>
+  </data>
   <data name="Text_8b78b90078b1" xml:space="preserve">
     <value>A Mods id or the start of one (LevelRequirementOverride), stat: and a piece of a stat id (stat:in_radius), or class: and a kind of item whose uniques' modifiers stay with it (class:UtilityFlask). The defaults are modifiers tied to their own item: radius jewels and tree effects, granted supports by index, effects only that unique has, and flasks', tinctures', maps' and idols' modifiers. Every other unique modifier can come on some kind of item in every mode.</value>
   </data>
@@ -5748,6 +5799,9 @@ Switching to it builds and runs that code on this computer with your rights, liv
   <data name="Text_8f496f16c1af" xml:space="preserve">
     <value>The shown lines to the clipboard</value>
   </data>
+  <data name="Text_8f8c5673af54" xml:space="preserve">
+    <value>Invalid LECE sdkVersionRange declared by: {0}.</value>
+  </data>
   <data name="Text_8fa0453793e2" xml:space="preserve">
     <value>Choose a plain path: spaces are fine, but not &amp; | &lt; &gt; ^ % ! or quotes.</value>
   </data>
@@ -5862,6 +5916,9 @@ Switching to it builds and runs that code on this computer with your rights, liv
   <data name="Text_92f0131f4770" xml:space="preserve">
     <value>Put every setting Waypoint edits back to its default?</value>
   </data>
+  <data name="Text_92f224a1cae1" xml:space="preserve">
+    <value>Skipped LECE client half for {0}: Client folder is a link.</value>
+  </data>
   <data name="Text_92fef4d42c37" xml:space="preserve">
     <value>Build this mod or install its DLL.</value>
   </data>
@@ -5910,6 +5967,9 @@ Switching to it builds and runs that code on this computer with your rights, liv
   </data>
   <data name="Text_93f25877bb69" xml:space="preserve">
     <value>Settings unavailable before installation</value>
+  </data>
+  <data name="Text_9411c675ea29" xml:space="preserve">
+    <value>Updating LECE to {0}…</value>
   </data>
   <data name="Text_941354e5e8d5" xml:space="preserve">
     <value>In the rooms</value>
@@ -5997,6 +6057,9 @@ Switching to it builds and runs that code on this computer with your rights, liv
   </data>
   <data name="Text_95fdf5d70d75" xml:space="preserve">
     <value>Recolour</value>
+  </data>
+  <data name="Text_9623a9ebdc09" xml:space="preserve">
+    <value>LECE client half missing</value>
   </data>
   <data name="Text_962ebe576545" xml:space="preserve">
     <value>First local account</value>
@@ -6216,6 +6279,9 @@ Owned servers will stop. Automatic backup is {2}. Source, client and login keys 
   <data name="Text_9acf715d90c1" xml:space="preserve">
     <value>Heist</value>
   </data>
+  <data name="Text_9ae110e1671a" xml:space="preserve">
+    <value>Updated LECE from {0} to {1}.</value>
+  </data>
   <data name="Text_9ae7976ac3c8" xml:space="preserve">
     <value>That program isn't there</value>
   </data>
@@ -6306,6 +6372,9 @@ Owned servers will stop. Automatic backup is {2}. Source, client and login keys 
   <data name="Text_9caf4f258c84" xml:space="preserve">
     <value>Build this source project.</value>
   </data>
+  <data name="Text_9ce6564e9d7d" xml:space="preserve">
+    <value>LECE client half is not built yet. Click Build to compile and install it.</value>
+  </data>
   <data name="Text_9cea69fd345a" xml:space="preserve">
     <value>Window controls</value>
   </data>
@@ -6380,6 +6449,9 @@ Owned servers will stop. Automatic backup is {2}. Source, client and login keys 
   </data>
   <data name="Text_9e53c1bd5c4a" xml:space="preserve">
     <value>A gameplay system provided by this LocalExile checkout.</value>
+  </data>
+  <data name="Text_9e74c6942218" xml:space="preserve">
+    <value>Checking GitHub for a compatible LECE release…</value>
   </data>
   <data name="Text_9e86248cf235" xml:space="preserve">
     <value>Milestone</value>
@@ -7194,6 +7266,9 @@ Owned servers will stop. Automatic backup is {2}. Source, client and login keys 
   <data name="Text_b2a131191189" xml:space="preserve">
     <value>Patient order speed</value>
   </data>
+  <data name="Text_b2a8fa36ca9c" xml:space="preserve">
+    <value>Updating LECE to {0} ({1:P0})…</value>
+  </data>
   <data name="Text_b2ab0c098068" xml:space="preserve">
     <value>Another modifier of the same group is on the item: the game would not roll both.</value>
   </data>
@@ -7293,6 +7368,9 @@ Owned servers will stop. Automatic backup is {2}. Source, client and login keys 
   <data name="Text_b5022456bffb" xml:space="preserve">
     <value>Scroll to each new line</value>
   </data>
+  <data name="Text_b514afd8d166" xml:space="preserve">
+    <value>{0} requires LECE SDK {1}, which is not satisfied by installed LECE {2}. Update LECE in Settings first.</value>
+  </data>
   <data name="Text_b56248bed490" xml:space="preserve">
     <value>{0} requires LECE (LocalExile Client Extender), which is currently off in Settings. Enable LECE now?</value>
   </data>
@@ -7301,6 +7379,9 @@ Owned servers will stop. Automatic backup is {2}. Source, client and login keys 
   </data>
   <data name="Text_b588f80b6484" xml:space="preserve">
     <value>Open failed stage log</value>
+  </data>
+  <data name="Text_b592bf7ecf83" xml:space="preserve">
+    <value>Enabled mods require incompatible LECE SDK versions ({0}). No published LECE release satisfies all of them.</value>
   </data>
   <data name="Text_b5c120b316c2" xml:space="preserve">
     <value>Saved</value>
@@ -8808,6 +8889,9 @@ Dependencies: {2}
   <data name="Text_dcd1d5223f73" xml:space="preserve">
     <value>Name</value>
   </data>
+  <data name="Text_dce91f3460c6" xml:space="preserve">
+    <value>Installed LECE {0} is newer than what {1} supports; automatic downgrade is not performed.</value>
+  </data>
   <data name="Text_dcedba2939b9" xml:space="preserve">
     <value>Original client</value>
   </data>
@@ -9000,6 +9084,9 @@ Dependencies: {2}
   </data>
   <data name="Text_e16a630a20a6" xml:space="preserve">
     <value>Adds a Simple | Advanced switch to the sidebar. Advanced replaces Play with Control, and adds Versions, performance and server timings.</value>
+  </data>
+  <data name="Text_e190b604211e" xml:space="preserve">
+    <value>No compatible LECE release was found on GitHub ({0}).</value>
   </data>
   <data name="Text_e191eb56478e" xml:space="preserve">
     <value>Medal</value>
@@ -9444,6 +9531,9 @@ Dependencies: {2}
   </data>
   <data name="Text_eb9a7331b71c" xml:space="preserve">
     <value>Player bots</value>
+  </data>
+  <data name="Text_ebd8e04d9bc4" xml:space="preserve">
+    <value>Could not read mod.json for {0}: {1}</value>
   </data>
   <data name="Text_ebe1b4195ee4" xml:space="preserve">
     <value>Finish later</value>
@@ -9952,6 +10042,9 @@ Mods at backup: </value>
   <data name="Text_f8774f0b8c25" xml:space="preserve">
     <value>Use the LocalExile in {0}.</value>
   </data>
+  <data name="Text_f87acb46f2c1" xml:space="preserve">
+    <value>Could not reach GitHub to download a compatible LECE release for {0}: {1}</value>
+  </data>
   <data name="Text_f87d86195087" xml:space="preserve">
     <value>Commit badge text</value>
   </data>
@@ -10140,6 +10233,9 @@ Mods at backup: </value>
   </data>
   <data name="Text_fc1c076ae7f5" xml:space="preserve">
     <value>{0} account(s).</value>
+  </data>
+  <data name="Text_fc3bb9d013f3" xml:space="preserve">
+    <value>Build of {0}'s LECE client project did not produce {1}.</value>
   </data>
   <data name="Text_fc3ea4ecc38b" xml:space="preserve">
     <value>Waypoint could not read the versions this LocalExile runs. Open this window again.</value>
