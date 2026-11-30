@@ -10993,9 +10993,6 @@ Gateway 最近报告的事件。打开 Gateway 输出查看详情。</value>
   <data name="Text_e8f760b43cd8" xml:space="preserve">
     <value>订单随时间从买入价向卖出价靠拢的比例。100% 等同实时市场，玩家能赚到价差；50% 只能靠拢到官方价，赚不到；0 表示不靠拢。</value>
   </data>
-  <data name="Text_b2a131191189" xml:space="preserve">
-    <value>耐心订单速度</value>
-  </data>
   <data name="Text_c288f032998a" xml:space="preserve">
     <value>这类订单成交的快慢：默认最热门物品最多 5 分钟、最稀有物品 12 小时。</value>
   </data>
