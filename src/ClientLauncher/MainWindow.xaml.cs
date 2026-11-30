@@ -358,6 +358,10 @@ public partial class MainWindow : Window
         PlayButton.IsEnabled = false;
         try
         {
+            // 客户端扩展（LECE）：随客户端包分发的那一份，铺进游戏目录。它只关系客户端模组的界面，
+            // 装不上也照常进游戏；做了什么写在 LECE\install.log 里，不打扰玩家。
+            await Task.Run(() => ClientExtender.Ensure(clientFolder));
+
             if (!_server.IsLocal)
             {
                 // A player's copy: nothing of the servers here, only their address.
