@@ -117,15 +117,11 @@ work from, beside a source checkout. It has no `live.ps1`, source or git, so `Re
 - **Backups, Accounts, Mods** use the adapter, which recognises a release (`$script:isRelease`): its servers in `app\`, the bundled
   Python. Create account goes through `LocalExile.exe account create`; the dev host's tools are hidden. Mods are the built ones,
   enabled or disabled while the game is closed.
-- **Console** lists the release Gateway's commands and runs a line on the Gateway's own console channel
-  (`data/console.json`, `127.0.0.1`, the server's `Agents/docs/dev/console-channel.md`), on the character in game, and shows
-  the replies it answered; a release has no client control bridge or Frida, and this needs neither. A Gateway built before
-  that channel copies the line instead, to paste into the game's chat.
+- **Console** lists the release Gateway's commands and copies a line to paste into the game's chat, because a release has no
+  client control bridge or Frida. Nothing can read the replies.
 - **Tools** offers the item crafter as on a source copy. Its window reads the release Gateway's assembly before asking it for
   the `crafter` mode ([below](#tools-the-item-crafter)), so a release older than the hook says so instead of starting a server.
-  **Give item** goes through the Waypoint Tools mod, as on a source copy. The map viewer works in an install too, compiling the
-  helper against the install's `app\` libraries instead of a checkout's sources (it still needs `data\game-files.zip` and
-  `data\tables`).
+  **Give item** goes through the Waypoint Tools mod, as on a source copy.
 
 Waypoint drives it only through `LocalExile.exe --json` (`LocalExileTool`), one JSON event per line:
 
@@ -174,57 +170,6 @@ run beside the first, for testing: normally a second start only brings the first
 fight over one checkout's services.
 
 It needs the .NET 10 Desktop Runtime, which the .NET 10 SDK installs on Windows.
-
-### The two small launchers
-
-`src/ServerLauncher` and `src/ClientLauncher` publish two single-purpose windows that carry none of the setup, install or
-update screens: one for the servers, one for the game. Both drive the same adapter, so a checkout that runs from Waypoint
-runs from them.
-
-```powershell
-dotnet publish src\ServerLauncher -c Release -o bin\solo
-dotnet publish src\ClientLauncher -c Release -o bin\solo
-# or, both at once: powershell -ExecutionPolicy Bypass -File scripts\Publish-Two.ps1 [-Out <folder>]
-```
-
-| Executable | What it does |
-|---|---|
-| `流放之路服务端.exe` | Waypoint's window under this build's name, with the servers' sections: Control (the service table with one Start/Stop per row and its Restart / Show log menu, **Stop all** / **Stop servers** / **Start servers**, live.ps1's hot reload, skip build, skip data check and walk-map switches, its output box and the setup checks), Versions, Mods, Backups, Accounts, Performance, Server timings, Logs, Console, Tools and Settings. Play, Install, Setup and Releases are left out, and so are the Control section's **Play** and its folder picker / guided setup / new copy. It builds Waypoint's own `MainWindow` (a `ProjectReference` to `Waypoint.csproj`, `InternalsVisibleTo`, `MainWindow(Settings?)`), so every section behaves exactly as it does in the full window. |
-| `流放之路登录器.exe` | The login launcher, laid out like the official one: the key art down the left with the title and **注册账号**, a banner and an announcement list down the right, and **开始游戏** in the bottom bar (the official launcher puts a download there; a local copy needs none). The art comes from `Art\hero.png` and `Art\banner.png` beside it, and the window's own gradients stand in while a file is missing. It shows no address or port anywhere. **注册账号** opens a window of its own and asks `GameServer.Auth`'s registration listener for an account — one JSON line over TCP to `<server>:registerPort` (20497), answered `{"ok":true,"account":…}` or `{"ok":false,"error":"NameTaken"}`; the account lands in the server's `data\saves.db` through the same `AccountService.Register` the login screen checks against (`src/GameServer.Auth/RegisterListener.cs`). `server.json` beside the launcher says which server (every field optional; no file means 127.0.0.1): **the host's copy** starts `Client\Game.patched.exe --patching-server 127.0.0.1:12995` (the patch server's TCP port, from `data\stack.json`'s port base or `Game_PATCH_TCP_PORT`; it refuses to start the client when that port is not listening, because the client would then fall back to the official patch servers and show the official update screen) when the Gateway already listens on 6112, and `LocalExile.exe` — hidden, with no console window, its progress followed through the patch port and the client's process — when it does not; an install with no account is told to register first. **A player's copy** checks that the server's patch port answers and then starts `Client\Game.patched.exe --patching-server <server>:12995`; no `LocalExile.exe`, no `data\`, and 注册账号 still reaches the host. It reads no checkout, writes no settings, shows no folder, and leaves closing the game to the game. |
-
-### A player's copy
-
-The package a player needs is the launcher, one json file and the client folder:
-
-```
-流放之路登录器.exe
-server.json                 {"server": "203.0.113.7"}      ← the host's address
-Client\                     Game.patched.exe + Content.ggpk + …
-```
-
-`server.json` takes `server`, `patchPort` (12995) and `registerPort` (20497); the defaults are the game's own, so the host
-address alone is usually enough.
-
-Three things on the server side make it work, and only the first is this repository's business:
-
-1. the client's own login list, in the GGPK, must name the host — `app\GameServer.Patch.exe gateway Client\Content.ggpk
-   --login 203.0.113.7:20493` on the copy that is handed out, and its `Game.patched.exe` must be the host's (it trusts the
-   host's login keys);
-2. `GameServer.Auth` and `GameServer.Gateway` take other machines only with `Game_BIND=0.0.0.0` — that opens 20493 (login)
-   and 20497 (registration, since the listener takes the same bind) — and the login server then hands out
-   `Game_GATEWAY_HOST` (the host's address) instead of 127.0.0.1;
-3. `GameServer.Patch`'s patching protocol listens on 127.0.0.1 only, so 12995 has to be relayed to loopback on the host
-   until that bind becomes configurable.
-
-Accounts live on the server (`data\saves.db`): a player makes their own with **注册账号**, and the **Accounts** section of
-`流放之路服务端.exe` makes them without a console.
-
-The server launcher finds its home by itself: the folder it sits in, then the one it was started from, then the folder
-Waypoint last used. Both kinds of home work — a **source checkout**, whose Control section drives `scripts/dev/live.ps1`
-(the per-service table, builds, hot reload), and a **release install**, where **启动服务器** and **全部停止** run
-`LocalExile.exe` itself (`run --no-client`, `stop`) and the service lamps come from the ports. The install and update pages
-stay out of the sidebar either way; in an install the Control section's own buttons open the release's page behind them,
-which is where its start lives. The login launcher needs only the release it sits in.
 
 ### The server folder
 
@@ -587,14 +532,14 @@ A link to a section Simple mode's list lacks (a log, from a failure) shows that 
 | Control | Play, Start servers, Stop servers, Stop all and the Skip build, Skip data check, Walk maps (and on older checkouts, Hot reload) switches; every service as a table row with its state and one Start/Stop button; the script's output; the server folder and the setup checks | `live.ps1` (or `live.local.ps1`, see below), `-NoClient`, `-Stop -NoClient`, `-ClientOnly`, `-Stop`, `-Only <server>`, `-Walkmaps`, `-NoBuild`, `-NoExtract` (and `-NoHotReload` only on older checkouts that declare it); Close game ends the client's process, Stop all also the dev host |
 | Setup | every requirement of the checkout with its next step: instructions, Prepare client, Install dependency, Create account, the Client folder, the setup guide | the adapter's `Inspect`, `PrepareClient` and `Dependencies` |
 | Versions | what the checkout runs and how far it is from LocalExile: LocalExile's branches and open pull requests, a fork's branches, the checkout's own, switching between them, updating the current one, going back to the default branch, restoring stashed changes, deleting the branches of closed pull requests; the commit and the built versions, Build checkout, Reload game data, fresh saves | git in the checkout (`fetch --prune`, `switch`, `merge --ff-only`, `pull --ff-only`, `stash`, `fetch <LocalExile> pull/<n>/head`); the open pull requests from GitHub's public API; the adapter's `Backup`, `Build`, `ReloadData`, `FreshSaves` |
-| Mods | the checkout's mods, built from source or binary only: search, enable and disable, build one or all, reload, live status, the folders; each row shows the manifest's own name (translated: LocalExile-Mods names every mod), with its description, author and the server versions it works with. Enable and disable work while the servers run too: with a client in a playable area the change is live, otherwise it is saved to the mod choices and applies at the next Gateway start | the mods' manifests and the server's saved choices (`ModCatalog.cs`); the adapter's `BuildMod`, `BuildMods`, `EnableMod`, `DisableMod`, `ReloadMod`, `QueryMods` |
+| Mods | the checkout's mods, built from source or binary only: search, enable and disable, build one or all, reload, live status, the folders | the mods' manifests and the server's saved choices (`ModCatalog.cs`); the adapter's `BuildMod`, `BuildMods`, `EnableMod`, `DisableMod`, `ReloadMod`, `QueryMods` |
 | Backups | the save database's backups: what each was made from, back up now, restore saves, restore mod choices, delete, the automatic backups switch | the adapter's `Backup`, `RestoreBackup`, `RestoreModChoices`, `DeleteBackup` and `SaveBackup.py` (SQLite's backup API); `BackupCatalog.cs` |
 | Performance | CPU and memory of every service; for the chosen server, GC heap, allocation rate, collections, time in GC, thread pool, lock contention and exceptions | the processes once a second; the runtime's `System.Runtime` counters through its diagnostics port (what `dotnet-counters` reads), with nothing changed in the servers |
 | Server timings | what each Gateway operation costs over a window (30 s to 15 min, 1 min by default): calls per second, average, p95 and p99 (the worst second's), milliseconds per second; client messages by id, server phases (input queue, handler, send and wire gates, combat lock, surround, blocker build), level generation by area; the five busiest charted (p95 and ms per second) | the Gateway's `LocalExile.Gateway` meter (`localexile.gateway.duration`, ms, tags `phase` and `operation`) through the runtime's `System.Diagnostics.Metrics` event source, in the Gateway's counter session, published once a second; a checkout older than the `Message` and `LevelGen` phases shows only the phases |
 | Logs | every server's `logs\live-*.log` with its `.err`, the walk-map recorder, the dev host, the client's `Client\logs\Client.txt`, the launcher's own lines, and "All errors" from all of them | follows each file twice a second; a file `live.ps1` recreates starts over; a large file from its last 512 KB |
 | Accounts | the accounts and their characters, searchable; registering an account; creating a character; creating, duplicating, renaming, setting a password and deleting with everything stopped | the list and those changes are the adapter's (`QueryAccounts`, `Register`, `ManageAccount`, `AccountData.py`; [account-management.md](account-management.md)); Register and Create go through the server's dev account service (`GameServer.Host`, its `Agents/docs/dev-server.md`): `register`, `create_character`; Waypoint builds and starts it when needed |
-| Console | the Gateway's chat commands for the character in game, with suggestions, usages, pinned lines and history; **In game** lists the characters a command can run on | the Gateway's console channel (`data/console.json`, 127.0.0.1, so no client or Frida; the server's `Agents/docs/dev/console-channel.md`), falling back to the client control bridge (`scripts/dev/client_control.py --stdio`) when a Gateway has none; the lists come from the built Gateway (`GameServer.Gateway commands` and `values`) |
-| Tools | tools for the game itself, each in its own window: the map viewer, the item crafter, the lab layout | the server's item crafter hook (its `Agents/docs/dev/item-crafter.md`): `GameServer.Gateway crafter`, and items given through the Waypoint Tools mod; the map viewer compiles `scripts/map-viewer` against the install's `app\` or a checkout's `GameServer.Data`; the Gateway's `labyrinth <yyyy-mm-dd>` mode for the lab layout |
+| Console | the Gateway's chat commands for the character in game, with suggestions, usages, pinned lines and history | the server's client control bridge (`scripts/dev/client_control.py --stdio`); the lists come from the built Gateway (`GameServer.Gateway commands` and `values`) |
+| Tools | tools for the game itself, each in its own window: the map viewer, the item crafter, the lab layout, the loot filter editor | the server's item crafter hook (its `Agents/docs/dev/item-crafter.md`): `GameServer.Gateway crafter`, and items given through the Waypoint Tools mod; the Gateway's `labyrinth <yyyy-mm-dd>` mode for the lab layout; nothing from the server for the loot filter |
 | Settings | the appearance, the language, what closing the window does, updates, the checkout and its local launch profile (Advanced mode only) | saved as chosen; `Settings.cs` |
 
 ### No longer reached
@@ -1692,6 +1637,121 @@ When the server's seed is fixed (`Game_LAB_SEED`), its layout is the same on eve
 A Gateway built before the mode would start for real, so Waypoint first asks `commands` and goes on only if
 `/lab_layout` takes a date, which came with the mode.
 
+### Tools: the loot filter
+
+**Open loot filter editor** opens a window of its own (one at a time), on Windows and Linux. It makes a loot filter from
+NeverSink's the way FilterBlade does, for the 3.29 client LocalExile serves. NeverSink's 8.20.2 is the starting point, not a
+dependency: later NeverSink releases follow the live game, so none is taken after it. The base filter changes only for a client
+build LocalExile allows, a mod's `loot-filter.json`, or our own re-tiering.
+
+- **Filters**: the player's filters, each a file in `loot-filter/filters` of Waypoint's data, picked from the list at the
+  top; **New**, **Duplicate** and **Delete** (a copy saved to the game stays there). Two never have the same file name.
+- **Strictness**: Soft, Regular, Semi-strict, Strict, Very strict, Uber strict, Uber+ strict: NeverSink's seven filters.
+  It picks the base file; the player's changes apply to any of them.
+- **Import a filter** lists the filters in the game's folder and its `OnlineFilters`, and takes any file. **Open in the
+  editor** works for a filter with NeverSink's rule tags (FilterBlade's and NeverSink's, any recent patch): it takes over
+  the strictness, Show/Hide, looks, sounds and item tiers that differ from the base (`FilterImport`), and the player's own
+  rules at their place; items the file's patch does not have stay in their 3.29 tiers. Not taken over: conditions changed on
+  NeverSink's own rules, and tags the base does not have. **Convert and save to game**, and any filter without the tags,
+  writes a copy straight into the game's folder (never over a file) with what the client would refuse taken out
+  (`FilterConverter`): the item, class and modifier names it lacks, by the checkout's `sql/updates/client` tables; a rule
+  with an empty list or an unknown condition is commented out. A filter that is mostly unknown (Path of Exile 2) is refused.
+- **Your own rules**: rules typed as the game reads them, placed before all others; imported ones keep their place.
+- **Items retail 3.29 does not drop** stay in sight in every filter the editor writes, converted ones included
+  (`LegacyItems`): a mod can drop an earlier league's item, which NeverSink has no rule for and its presets then hide as
+  ordinary gear (talismans, for one). Before the first rule that hides anything go Show rules, purple, for every item of the
+  client's tables that FilterBlade's 3.29 catalog does not have, and for the states of earlier leagues (Synthesised, Crucible
+  tree, Scourged, Shaped and Elder maps, alternate gem quality). A Hide rule that names such an item itself still hides it.
+  A newer client's items, which this base does not know, stay in sight the same way.
+  Not told apart: an earlier league's unique or modifier on a base that 3.29 does drop, and items the client's tables lack; a
+  mod names those in its `loot-filter.json`.
+- What it is built from: NeverSink's filter 8.20.2 (the last before 3.30, whose filters name items 3.29 does not have)
+  and FilterBlade's option file of the same league, the file that lays out FilterBlade's Customize screen
+  (`NeverSinkDev/FilterBlade-Public-Assets`, `FbPoe1Configs/CustomizerDefault.options`, with `BaseTypes.csv` from the same
+  commit for the drop preview's item classes and sizes). Both are MIT. They are
+  downloaded on first use from the commits `FilterSources` pins, checked against their SHA-256, and kept in
+  `%LOCALAPPDATA%\Waypoint\loot-filter`. FilterBlade's site itself is not open source; only its option files are used.
+- The window: the option file's sections on the left, by chapter; the section's rules in the middle, each with its label, how
+  many items it has and Show, Hide or Off; the chosen rule on the right: Show, Hide and Off (those the option file offers for
+  it), font size, text, border and background colours with their opacity, alert sound and volume, minimap icon, beam, the
+  number conditions the option file offers (ItemLevel, StackSize, AreaLevel …), and for a tier list its items: each can be
+  moved to another tier of the list or removed, and items can be added by name; a name the game does not have is refused, with
+  the nearest it has. A dot marks a changed rule, and **Reset** takes its changes back.
+- The search (Ctrl+F) finds rules whose title, place, description or items hold every word typed, and for item names it also
+  shows where each item goes: a plain drop of it run through the filter as it is now, with the rule that decides it.
+- **Drop preview** drops a sample through the filter as it is now and draws the labels,
+  beams and minimap icons, and plays the alert sounds: currency, valuable currency (NeverSink's top four currency
+  tiers), uniques, divination cards, or a map drop mix, at an area level. The sample comes from NeverSink's own tier
+  lists, not the player's, and is redrawn after each change. Items are plain drops (no mods, influence or sockets).
+- **Check an item** takes an item copied in game (Ctrl+C over it; Ctrl+Alt+C adds the mod names), runs it through the filter as it is now, and opens the rule that shows or hides it, with every rule it
+  passed on the way (Continue rules first). It reads the class, rarity, name and base type, item level, stack size,
+  quality, sockets and links, map tier, gem level, influences, the prefix and suffix names, and states such as
+  Corrupted, Mirrored, Unidentified, Fractured or Synthesised; the base type's drop level, size and defences come from
+  `BaseTypes.csv`. Enchantment names and cluster jewel passives are not read; rules that turn on something the copy does
+  not say are named as not certain, and then no rule is opened.
+- The alert sounds are the client's own: `PlayAlertSound` 1 to 16 and the named ones (ShDivine …) are FMOD samples in
+  `Client/FMOD/Desktop/ItemFilter.bank` (FSB5 Vorbis without its setup headers, which nothing plays as it is). The editor
+  decodes them once per bank with vgmstream, downloaded from a pinned release and checked by SHA-256, into
+  `loot-filter/sounds/<hash of the bank>`, as WAV files. On Linux ffplay, pw-play or paplay plays them. Every sound control has a play button, and choosing a
+  sound plays it. The player's own sounds (.mp3,
+  .wav) are offered beside them from the game's filter folder and its subfolders (`CustomSounds`), and an imported filter keeps
+  its own. They are written as `CustomAlertSoundOptional`, since the client refuses a filter over a missing
+  `CustomAlertSound`; Save names the files that are missing. A standalone client keeps the bank
+  inside `Content.ggpk`, which the editor does not read, so it has no sounds there. The same bank holds the beam
+  sounds: `ItemFilter_1` to `_9` as the beam appears and `Loop_1` to `_9` while it stays.
+- **Temporary beams only** makes every beam `Temp`. A beam that stays also keeps the client's `ItemFilterEffect/LoopSG`
+  sound (3D, 45 units) playing near the item until it is picked up; a temporary one has no loop.
+- Only the changes are kept, by FilterBlade's rule names, and saved as they are made. **Save to game** refuses a filter with
+  item names the client does not have, or an own rule it cannot read, and leaves the last one as it is; else it writes `LocalExile - <name>.filter` into the folder the game reads filters from: Documents\My
+  Games\Path of Exile on Windows, which retail and Steam share, so the name says it is LocalExile's; the Wine prefix's
+  on Linux. The game lists a new filter without a restart (the server's login sends the account name). A tier list
+  emptied by the player disables its rule, since a rule without its list would match every item.
+- **Mods** take part through a `loot-filter.json` beside their `mod.json` (`ModFilters`), read for every mod the
+  checkout has on (`Mods/Binaries`, `mod-state.txt`). `items` names base types the mod drops or makes worth more, each
+  with the NeverSink tier it belongs in (`"tier": "currency;t2divine"`, the rule's `$type` and `$tier` tags); a base the
+  catalog does not have also gives its `class` (and `width`, `height`, `dropLevel`). The items go into their tier before
+  the player's changes, out of the other tiers of the same type, so the player sees them and moves them like
+  NeverSink's; one the player's own lists leave out of every tier of its type goes back to the mod's. `rules` are whole
+  rules (`id`, `title`, `description`, `lines` as in a .filter file) written at the top of the filter between
+  `# >>> <mod> (LocalExile mod, from its loot-filter.json) >>>` and `# <<< <mod> <<<`, and shown in the editor's Mods
+  chapter, where the player restyles or turns each off like any rule. A mod that writes its rule into .filter files
+  itself between `# >>> <mod> … >>>` and `# <<< <mod> <<<` (Exciting Items does) keeps it: Write carries such blocks over
+  to the top of the new file. A file the editor cannot use is named in the window and left out. For example, Exciting
+  Items as a `loot-filter.json`:
+
+  ```json
+  {
+    "rules": [
+      { "id": "exciting", "title": "Exciting items", "description": "Drops the mod changed: they have the synthesised look.",
+        "lines": [ "Show", "    SynthesisedItem True", "    SetFontSize 45", "    SetTextColor 255 255 255 255",
+                   "    SetBorderColor 255 215 0 255", "    SetBackgroundColor 110 0 150 255", "    PlayAlertSound 6 300",
+                   "    PlayEffect Yellow", "    MinimapIcon 0 Yellow Star" ] }
+    ]
+  }
+  ```
+
+  and a mod that adds a currency: `{ "items": [ { "baseType": "Orb of Example", "class": "Stackable Currency", "tier":
+  "currency;t3annul" } ] }`.
+- A rule runs to the next Show, Hide or Minimal, as the game reads it: blank and comment lines inside a rule that is on
+  stay part of it (`FilterDocument`), so a rule from another filter or a mod keeps all its conditions.
+- Not offered yet: FilterBlade's own new rules and tiers (Conditional, ElementAdder_Tier), BaseTypeMatrix,
+  the stacked-currency threshold editor, conditions other than numbers, economy-based tiering, and styles other than
+  NeverSink's default.
+
+`FilterEditor` is the editor without its window (the filters, the open one's sections and `EditorRule`s, preview, import,
+saving), shared by `LootFilterWindow` on both systems, whose code is the same but for the toolkit. Reading, parsing and matching run off the window's
+thread, lists make only the rows in view, and the right side is one set of controls for every rule. `FilterDocument`
+reads and writes .filter files (an unchanged rule is written back byte for byte), `OptionFile` the option language
+(functions expanded where called, visible in their section; Searches by name), and `FilterCustomization` applies the
+changes.
+
+A move of LocalExile to a later game (3.30 and on): the item, class and modifier names are the checkout's own client's, and
+a filter keyword Waypoint does not know counts when the client's `Game.exe` has it, so nothing here needs the version. Until the
+base is renewed, what that client lacks is taken out of it and out of the player's tiers (Save names them), and its new items
+stay in sight. Renewing it is `FilterSources`: the commits and hashes of the last NeverSink and FilterBlade files for that
+game; the player's filters carry over by rule name. One Waypoint serving two games at once would then need both sets there,
+chosen by the checkout's client.
+
 ### Accounts
 
 The list is read from the checkout's save database (`auth.db` and `characters.db` from LocalExile's database split on, or an
@@ -1794,7 +1854,6 @@ When a monitored server or the client stops, Waypoint checks the current workspa
 | `src/Waypoint.Linux/` | the Linux app ([Linux](#linux)): its views (copies of these, in Avalonia), `AppTheme.cs` (the palette into its brushes), `Tray.cs` |
 | `tools/build-appimage.sh`, `packaging/linux/` | the AppImage: the publish, the desktop entry and `AppRun`, appimagetool and its runtime held to their SHA-256 |
 | `InstallTab.xaml`, `LocalExileRelease.cs` (Launcher.Core) | a release install's home; its versions, download, safe extraction, saves copy and `--json` runner |
-| `src/ServerLauncher/`, `src/ClientLauncher/`, `SoloLaunch.cs` (Launcher.Core) | the two small launchers: the servers only, and the game only; the checkout, the saved folder and the port probes both share |
 
 Tests: `tests/Launcher.Checks` and `tests/*.Tests.ps1` run the core and the adapter on throwaway fixtures (mods, backups,
 accounts, settings, discovery, the catalogs, the single instance). `tests/Waypoint.Tests` (the palettes, the `live.ps1` command lines, the server folder, following logs, severities,
