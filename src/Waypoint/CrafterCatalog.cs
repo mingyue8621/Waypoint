@@ -1,475 +1,1107 @@
-using System.Globalization;
+#nullable disable warnings
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
 using System.Text.Json;
-using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using Launcher.Core;
 
 namespace Waypoint;
 
-sealed record CraftStat(string Id, int Min, int Max);
-
-/// <param name="Generation">Mods.dat GenerationType: 1 prefix, 2 suffix, 3 implicit, 5 corruption, 28/29 Eldritch …</param>
-sealed record CraftMod(string Id, string Name, int Generation, int Domain, int Level, IReadOnlyList<int> Families,
-    IReadOnlyList<string> Tags, IReadOnlyList<CraftStat> Stats)
+internal sealed class CrafterCatalog
 {
-    /// <summary>The client's Chinese name for the modifier ("野蛮之"), or "" when its tables have none.</summary>
-    public string Display { get; init; } = "";
+	private readonly Dictionary<string, StatDescription> _descriptions;
 
-    /// <summary>What to show: the Chinese name when there is one, the Gateway's English name otherwise.</summary>
-    public string ShowName => Display.Length > 0 ? Display : Name;
+	private readonly Dictionary<int, Dictionary<string, int>> _tiers = new Dictionary<int, Dictionary<string, int>>();
 
-    public bool Prefix => Generation == 1;
-    public bool Suffix => Generation == 2;
-    /// <summary>Tiers of one modifier share it: the same kind, families and stats.</summary>
-    public string Group => $"{Generation}/{string.Join(',', Families)}/{string.Join(',', Stats.Select(s => s.Id))}";
-}
+	private static CrafterCatalog? _loaded;
 
-/// <summary>A mod a new item of a base has in its enchant list (the catalog's "enchants"): a value per stat, and the
-/// range the base gives each value. A cluster jewel's passives come from these.</summary>
-sealed record CraftEnchant(string Id, IReadOnlyList<int> Values, IReadOnlyList<(int Min, int Max)> Ranges);
+	public const string ThemeStat = "local_jewel_expansion_passive_node_index";
 
-/// <summary>What a cluster jewel's small passives are: one of its base's "themes".</summary>
-/// <param name="Value">What the first value of the passives mod is for this theme.</param>
-/// <param name="Stats">What a small passive grants (each stat's Min and Max are its one value).</param>
-/// <param name="Pool">The affix pool of a jewel with this theme: its notables are in it.</param>
-sealed record CraftTheme(int Value, string Name, string Tag, IReadOnlyList<CraftStat> Stats, int Pool);
+	public IReadOnlyDictionary<string, string> Classes { get; }
 
-/// <summary>What a cluster jewel base's enchantments can be changed to (the catalog's "cluster").</summary>
-/// <param name="Passives">The mod whose values are the theme and the passive count.</param>
-/// <param name="Sockets">The mod for each jewel socket count; none on a small jewel.</param>
-sealed record CraftCluster(int Size, string Passives, int Min, int Max, IReadOnlyList<(int Count, string Mod)> Sockets,
-    IReadOnlyList<CraftTheme> Themes);
+	public IReadOnlyList<CraftBase> Bases { get; }
 
-/// <param name="Pools">"pool" (prefixes and suffixes), "crafted", "corrupted", "eldritch", and "shaper" … "warlord" (what
-/// an influence adds).</param>
-/// <param name="Enchants">Empty for most bases, and for every base of a Gateway that does not list them yet.</param>
-sealed record CraftBase(string Id, string Name, string Class, int Width, int Height, int DropLevel, IReadOnlyList<int> Requirements,
-    int Sockets, bool Quality, IReadOnlyList<string> Implicits, IReadOnlyDictionary<string, int> Pools, IReadOnlyList<CraftEnchant> Enchants,
-    CraftCluster? Cluster = null)
-{
-    /// <summary>The client's Chinese name for the base ("锻铁戒指"), or "" when its tables have none.</summary>
-    public string Display { get; init; } = "";
+	public IReadOnlyDictionary<string, CraftMod> Mods { get; }
 
-    /// <summary>What to show: the Chinese name when there is one, the Gateway's English name otherwise.</summary>
-    public string ShowName => Display.Length > 0 ? Display : Name;
-}
+	public IReadOnlyDictionary<int, IReadOnlyList<CraftMod>> Pools { get; }
 
-sealed record DescriptionVariant(IReadOnlyList<string> When, string Text, IReadOnlyList<(string Name, int Stat)> Handlers);
+	public IReadOnlyList<RareWord> Words { get; }
 
-sealed record StatDescription(IReadOnlyList<string> Stats, IReadOnlyList<DescriptionVariant> Variants);
+	public IReadOnlyDictionary<string, CraftPoolInfo> ModPools { get; } = new Dictionary<string, CraftPoolInfo>();
 
-sealed record RareWord(int List, uint Key, string Text)
-{
-    /// <summary>The client's Chinese word ("不祥"), or "" when its tables have none.</summary>
-    public string Display { get; init; } = "";
+	public IReadOnlyList<CraftUnique> Uniques { get; } = Array.Empty<CraftUnique>();
 
-    /// <summary>What to show; a rare's name itself is made of the keys, so only the list reads in Chinese.</summary>
-    public string ShowName => Display.Length > 0 ? Display : Text.Trim();
-}
+	public IReadOnlyDictionary<string, IReadOnlyList<string>> UniquePools { get; } = new Dictionary<string, IReadOnlyList<string>>();
 
-/// <summary>
-/// What the item crafter offers, from the Gateway itself (<c>GameServer.Gateway crafter</c>, the server's
-/// Agents/docs/dev/item-crafter.md): item classes, bases, the mods each base can have, how the game words their stats,
-/// and the rare name words. Read once per Gateway build.
-/// </summary>
-sealed class CrafterCatalog
-{
-    public IReadOnlyDictionary<string, string> Classes { get; }
-    public IReadOnlyList<CraftBase> Bases { get; }
-    public IReadOnlyDictionary<string, CraftMod> Mods { get; }
-    public IReadOnlyDictionary<int, IReadOnlyList<CraftMod>> Pools { get; }
-    public IReadOnlyList<RareWord> Words { get; }
-    readonly Dictionary<string, StatDescription> _descriptions;
-    readonly Dictionary<int, Dictionary<string, int>> _tiers = [];
+	public IReadOnlyDictionary<string, IReadOnlyList<CraftAnoint>> Anoints { get; } = new Dictionary<string, IReadOnlyList<CraftAnoint>>();
 
-    /// <summary>When the Gateway the catalog came from was built.</summary>
-    public DateTime Built { get; private set; }
+	public IReadOnlyList<CraftGem> Gems { get; internal set; } = Array.Empty<CraftGem>();
 
-    CrafterCatalog(Dictionary<string, string> classes, List<CraftBase> bases, Dictionary<string, CraftMod> mods,
-        Dictionary<int, IReadOnlyList<CraftMod>> pools, Dictionary<string, StatDescription> descriptions, List<RareWord> words)
-    {
-        Classes = classes;
-        Bases = bases;
-        Mods = mods;
-        Pools = pools;
-        _descriptions = descriptions;
-        Words = words;
-    }
+	public IReadOnlyList<CraftGive> Gives { get; internal set; } = Array.Empty<CraftGive>();
 
-    static CrafterCatalog? _loaded;
+	public DateTime Built { get; private set; }
 
-    /// <summary>The catalog of the Gateway the servers run, read again after it was built again.</summary>
-    public static async Task<CrafterCatalog> LoadAsync()
-    {
-        string dll = Repo.ServerDll("Gateway");
-        if (!File.Exists(dll)) throw new FileNotFoundException(L.Text("{0} is not built yet: start the servers once (live.ps1 builds it)", dll));
-        DateTime built = File.GetLastWriteTimeUtc(dll);
-        if (_loaded is { } loaded && loaded.Built == built) return loaded;
-        // A Gateway built before the crafter hook does not know `crafter` and starts for real: the saves, Auth, the port.
-        // Its assembly says whether it has the hook (the ItemCrafter type), read without running it. /item_give, which
-        // came with the hook, moved to the gm-commands mod in v0.4.0-beta, so `commands` no longer lists it everywhere.
-        if (!HasCrafter(GatewayAssembly(dll))) throw new InvalidOperationException(NoCrafter);
-        string output = await CommandCatalog.AskGateway(TimeSpan.FromSeconds(90), dll, "crafter");
-        var catalog = Parse(output, CrafterZh.Current);
-        if (catalog.Bases.Count == 0) throw new InvalidOperationException(NoCrafter);
-        catalog.Built = built;
-        return _loaded = catalog;
-    }
+	private static string NoCrafter => L.Text("This checkout's Gateway has no item crafter yet: update LocalExile, then play or start the servers once to build it.", Array.Empty<object>());
 
-    static string NoCrafter => L.Text("This checkout's Gateway has no item crafter yet: update LocalExile, then play or start the servers once to build it.");
+	public IReadOnlyList<CraftMod> UniquePool(CraftUnique unique)
+	{
+		IReadOnlyList<string> readOnlyList2;
+		if (unique.RandomMods.Count <= 0)
+		{
+			string randomPool = unique.RandomPool;
+			if (randomPool == null || !UniquePools.TryGetValue(randomPool, out IReadOnlyList<string> value))
+			{
+				IReadOnlyList<string> readOnlyList = Array.Empty<string>();
+				readOnlyList2 = readOnlyList;
+			}
+			else
+			{
+				readOnlyList2 = value;
+			}
+		}
+		else
+		{
+			readOnlyList2 = unique.RandomMods;
+		}
+		IReadOnlyList<string> source = readOnlyList2;
+		List<CraftMod> list = new List<CraftMod>();
+		list.AddRange(source.Select((string id) => Mods.GetValueOrDefault(id)).OfType<CraftMod>());
+		return new List<CraftMod>(list);
+	}
 
-    /// <summary>The Gateway's managed assembly: a release's <c>app\GameServer.Gateway.exe</c> (or the Linux host without an
-    /// extension) is an apphost beside <c>GameServer.Gateway.dll</c>; a checkout's build is the .dll itself.</summary>
-    internal static string GatewayAssembly(string gateway) =>
-        gateway.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ? gateway
-        : gateway.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? gateway[..^4] + ".dll"
-        : gateway + ".dll";
+	public List<CraftedMod> RandomMods(CraftUnique unique, CraftBase? rbase)
+	{
+		return (from m in UniquePool(unique).DistinctBy((CraftMod m) => m.Id).Take(Math.Max(0, unique.RandomCount))
+			select NewMod(rbase, m, "random")).ToList();
+	}
 
-    /// <summary>Whether this Gateway build has the crafter hook: its assembly defines <c>ItemCrafter</c> (LocalExile's
-    /// GameServer.Gateway/Item/ItemCrafter.cs, which came with the <c>crafter</c> mode). Read from the metadata alone.</summary>
-    internal static bool HasCrafter(string assembly)
-    {
-        try
-        {
-            using var stream = File.OpenRead(assembly);
-            using var pe = new System.Reflection.PortableExecutable.PEReader(stream);
-            if (!pe.HasMetadata) return false;
-            var metadata = System.Reflection.Metadata.PEReaderExtensions.GetMetadataReader(pe);
-            return metadata.TypeDefinitions.Any(t => metadata.StringComparer.Equals(metadata.GetTypeDefinition(t).Name, "ItemCrafter"));
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or BadImageFormatException or InvalidOperationException)
-        {
-            return false;
-        }
-    }
+	public CrafterCatalog WithExtension(IEnumerable<string> lines)
+	{
+		Dictionary<string, CraftMod> dictionary = new Dictionary<string, CraftMod>(Mods, StringComparer.Ordinal);
+		Dictionary<string, List<string>> dictionary2 = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+		Dictionary<string, string> dictionary3 = new Dictionary<string, string>(StringComparer.Ordinal);
+		List<CraftUnique> list = new List<CraftUnique>();
+		Dictionary<string, List<string>> dictionary4 = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+		Dictionary<string, List<CraftAnoint>> dictionary5 = new Dictionary<string, List<CraftAnoint>>(StringComparer.Ordinal);
+		List<CraftGem> list2 = new List<CraftGem>(Gems);
+		List<CraftGive> list3 = new List<CraftGive>(Gives);
+		foreach (string line in lines)
+		{
+			if (string.IsNullOrWhiteSpace(line))
+			{
+				continue;
+			}
+			using JsonDocument jsonDocument = JsonDocument.Parse(line);
+			JsonElement rootElement = jsonDocument.RootElement;
+			string text = rootElement.GetProperty("type").GetString();
+			if (text == null)
+			{
+				continue;
+			}
+			switch (text.Length)
+			{
+			case 3:
+				switch (text[0])
+				{
+				case 'm':
+				{
+					if (!(text == "mod") || !rootElement.TryGetProperty("families", out var value20) || !rootElement.TryGetProperty("stats", out var value21))
+					{
+						break;
+					}
+					string id3 = Str(rootElement, "id");
+					string name4 = Str(rootElement, "name");
+					int generation = Int(rootElement, "generation");
+					int domain = Int(rootElement, "domain");
+					int level2 = Int(rootElement, "level");
+					List<int> list14 = new List<int>();
+					list14.AddRange(from f in value20.EnumerateArray()
+						select f.GetInt32());
+					List<int> families = new List<int>(list14);
+					List<string> list15 = new List<string>();
+					IEnumerable<string?> collection;
+					if (!rootElement.TryGetProperty("tags", out var value22))
+					{
+						IEnumerable<string> enumerable = Array.Empty<string>();
+						collection = enumerable;
+					}
+					else
+					{
+						collection = from t in value22.EnumerateArray()
+							select t.GetString();
+					}
+					list15.AddRange(collection);
+					List<string> tags = new List<string>(list15);
+					List<CraftStat> list16 = new List<CraftStat>();
+					list16.AddRange(from s in value21.EnumerateArray()
+						select new CraftStat(Str(s, "id"), Int(s, "min"), Int(s, "max")));
+					List<CraftStat> stats = new List<CraftStat>(list16);
+					object wTreeTiers;
+					if (!rootElement.TryGetProperty("wt", out var value23))
+					{
+						wTreeTiers = null;
+					}
+					else
+					{
+						List<int> list17 = new List<int>();
+						list17.AddRange(from t in value23.EnumerateArray()
+							select t.GetInt32());
+						IReadOnlyList<int> readOnlyList2 = new List<int>(list17);
+						wTreeTiers = readOnlyList2;
+					}
+					CraftMod craftMod = new CraftMod(id3, name4, generation, domain, level2, families, tags, stats, (IReadOnlyList<int>?)wTreeTiers);
+					int num;
+					if (dictionary.TryGetValue(craftMod.Id, out var value24))
+					{
+						IReadOnlyList<int> readOnlyList2 = value24.WTreeTiers;
+						num = ((readOnlyList2 != null && readOnlyList2.Count > 0) ? 1 : 0);
+					}
+					else
+					{
+						num = 0;
+					}
+					bool flag = (byte)num != 0;
+					IReadOnlyList<int> wTreeTiers2 = craftMod.WTreeTiers;
+					if (wTreeTiers2 != null && wTreeTiers2.Count > 0)
+					{
+						dictionary[craftMod.Id] = (((object)value24 == null) ? craftMod : value24 with
+						{
+							WTreeTiers = wTreeTiers2
+						});
+					}
+					else
+					{
+						dictionary.TryAdd(craftMod.Id, flag ? craftMod with
+						{
+							WTreeTiers = value24.WTreeTiers
+						} : craftMod);
+					}
+					break;
+				}
+				case 'g':
+				{
+					if (!(text == "gem"))
+					{
+						break;
+					}
+					string id2 = Str(rootElement, "id");
+					string name3 = Str(rootElement, "name");
+					string text4 = Str(rootElement, "class");
+					bool support = Bool(rootElement, "support");
+					int colour = Int(rootElement, "colour");
+					bool awakened = Bool(rootElement, "awakened");
+					bool exceptional = Bool(rootElement, "exceptional");
+					int maxLevel = Int(rootElement, "maxLevel");
+					IReadOnlyList<string> variants;
+					if (!rootElement.TryGetProperty("variants", out var value17) || value17.ValueKind != JsonValueKind.Array)
+					{
+						IReadOnlyList<string> readOnlyList = Array.Empty<string>();
+						variants = readOnlyList;
+					}
+					else
+					{
+						List<string> list13 = new List<string>();
+						list13.AddRange(from v in value17.EnumerateArray()
+							select v.GetString());
+						IReadOnlyList<string> readOnlyList = new List<string>(list13);
+						variants = readOnlyList;
+					}
+					CraftGem gem = new CraftGem(id2, name3, text4, support, colour, awakened, exceptional, maxLevel, variants)
+					{
+						Zh = ((rootElement.TryGetProperty("zh", out var value18) && value18.ValueKind == JsonValueKind.String) ? value18.GetString() : null),
+						SupportIndex = ((rootElement.TryGetProperty("supportIndex", out var value19) && value19.ValueKind == JsonValueKind.Number) ? value19.GetInt32() : 0)
+					};
+					if (gem.SupportIndex == 0)
+					{
+						CraftGem craftGem = Gems.FirstOrDefault((CraftGem g) => g.Id == gem.Id);
+						if ((object)craftGem != null)
+						{
+							gem = gem with
+							{
+								SupportIndex = craftGem.SupportIndex
+							};
+						}
+					}
+					list2.RemoveAll((CraftGem g) => g.Id == gem.Id);
+					list2.Add(gem);
+					break;
+				}
+				}
+				break;
+			case 6:
+				switch (text[0])
+				{
+				case 'p':
+					if (text == "ptitle")
+					{
+						dictionary3[Str(rootElement, "pool")] = Str(rootElement, "title");
+					}
+					break;
+				case 'u':
+				{
+					if (!(text == "unique"))
+					{
+						break;
+					}
+					List<(string, string, IReadOnlyList<string>)> list7 = new List<(string, string, IReadOnlyList<string>)>();
+					if (rootElement.TryGetProperty("variants", out var value9))
+					{
+						foreach (JsonElement item4 in value9.EnumerateArray())
+						{
+							string item2 = Str(item4, "name");
+							string? item3 = (item4.TryGetProperty("base", out var value10) ? value10.GetString() : null);
+							List<string> list8 = new List<string>();
+							list8.AddRange(from m in item4.GetProperty("mods").EnumerateArray()
+								select m.GetString());
+							list7.Add((item2, item3, new List<string>(list8)));
+						}
+					}
+					JsonElement jsonElement = ((rootElement.TryGetProperty("random", out var value11) && value11.ValueKind == JsonValueKind.Object) ? value11 : default(JsonElement));
+					string name2 = Str(rootElement, "name");
+					string text3 = Str(rootElement, "base");
+					int level = Int(rootElement, "level");
+					bool corrupted = Bool(rootElement, "corrupted");
+					bool mirrored = Bool(rootElement, "mirrored");
+					int influences = Int(rootElement, "influences");
+					int fractured = Int(rootElement, "fractured");
+					bool encounterOnly = Bool(rootElement, "encounterOnly");
+					List<string> list9 = new List<string>();
+					list9.AddRange(from m in rootElement.GetProperty("mods").EnumerateArray()
+						select m.GetString());
+					List<string> mods = new List<string>(list9);
+					List<string> list10 = new List<string>();
+					list10.AddRange(from m in rootElement.GetProperty("implicits").EnumerateArray()
+						select m.GetString());
+					CraftUnique obj = new CraftUnique(name2, text3, level, corrupted, mirrored, influences, fractured, encounterOnly, mods, new List<string>(list10), list7)
+					{
+						Zh = (rootElement.TryGetProperty("zh", out var value12) ? value12.GetString() : null),
+						RandomCount = ((jsonElement.ValueKind == JsonValueKind.Object && jsonElement.TryGetProperty("count", out var value13)) ? value13.GetInt32() : 0),
+						RandomPool = ((jsonElement.ValueKind == JsonValueKind.Object && jsonElement.TryGetProperty("pool", out var value14)) ? value14.GetString() : null)
+					};
+					IReadOnlyList<string> randomMods;
+					if (jsonElement.ValueKind != JsonValueKind.Object || !jsonElement.TryGetProperty("mods", out var value15))
+					{
+						IReadOnlyList<string> readOnlyList = Array.Empty<string>();
+						randomMods = readOnlyList;
+					}
+					else
+					{
+						List<string> list11 = new List<string>();
+						list11.AddRange(from m in value15.EnumerateArray()
+							select m.GetString());
+						IReadOnlyList<string> readOnlyList = new List<string>(list11);
+						randomMods = readOnlyList;
+					}
+					obj.RandomMods = randomMods;
+					list.Add(obj);
+					break;
+				}
+				case 'a':
+				{
+					if (text == "anoint" && rootElement.TryGetProperty("oils", out var value2) && rootElement.TryGetProperty("class", out var value3))
+					{
+						List<string> list5 = new List<string>();
+						list5.AddRange(from o in value2.EnumerateArray()
+							select o.GetString());
+						CraftAnoint item = new CraftAnoint(new List<string>(list5), rootElement.TryGetProperty("name", out var value4) ? (value4.GetString() ?? "") : "", rootElement.TryGetProperty("en", out var value5) ? (value5.GetString() ?? "") : "", rootElement.TryGetProperty("graphId", out var value6) ? value6.GetInt32() : 0, rootElement.TryGetProperty("mod", out var value7) ? value7.GetString() : null);
+						if (!dictionary5.TryGetValue(value3.GetString() ?? "", out var value8))
+						{
+							value8 = (dictionary5[value3.GetString() ?? ""] = new List<CraftAnoint>());
+						}
+						value8.Add(item);
+					}
+					break;
+				}
+				}
+				break;
+			case 5:
+				switch (text[0])
+				{
+				case 'm':
+					if (text == "mpool")
+					{
+						if (!dictionary2.TryGetValue(Str(rootElement, "pool") + "|" + Str(rootElement, "class"), out var value16))
+						{
+							value16 = (dictionary2[Str(rootElement, "pool") + "|" + Str(rootElement, "class")] = new List<string>());
+						}
+						value16.Add(Str(rootElement, "id"));
+					}
+					break;
+				case 'u':
+					if (text == "upool")
+					{
+						dictionary4[Str(rootElement, "id")] = (from m in rootElement.GetProperty("mods").EnumerateArray()
+							select m.GetString()).ToList();
+					}
+					break;
+				}
+				break;
+			case 4:
+				if (text == "give")
+				{
+					string id = Str(rootElement, "id");
+					string name = Str(rootElement, "name");
+					string text2 = Str(rootElement, "class");
+					int maxStack = Int(rootElement, "maxStack");
+					int dropLevel = Int(rootElement, "dropLevel");
+					List<int> list4 = new List<int>();
+					list4.AddRange(from r in rootElement.GetProperty("requirements").EnumerateArray()
+						select r.GetInt32());
+					CraftGive give = new CraftGive(id, name, text2, maxStack, dropLevel, new List<int>(list4))
+					{
+						Zh = ((rootElement.TryGetProperty("zh", out var value) && value.ValueKind == JsonValueKind.String) ? value.GetString() : null)
+					};
+					list3.RemoveAll((CraftGive g) => g.Id == give.Id);
+					list3.Add(give);
+				}
+				break;
+			}
+		}
+		Dictionary<string, CraftPoolInfo> dictionary6 = new Dictionary<string, CraftPoolInfo>(StringComparer.Ordinal);
+		foreach (IGrouping<string, KeyValuePair<string, List<string>>> item5 in from p in dictionary2
+			group p by p.Key.Split('|')[0])
+		{
+			Dictionary<string, IReadOnlyList<string>> byClass = item5.ToDictionary<KeyValuePair<string, List<string>>, string, IReadOnlyList<string>>((KeyValuePair<string, List<string>> g) => g.Key.Split('|')[1], (KeyValuePair<string, List<string>> g) => new List<string>(g.Value.ToArray()), StringComparer.Ordinal);
+			dictionary6[item5.Key] = new CraftPoolInfo(item5.Key, dictionary3.GetValueOrDefault(item5.Key, item5.Key), byClass);
+		}
+		return new CrafterCatalog(new Dictionary<string, string>(Classes, StringComparer.Ordinal), Bases.ToList(), dictionary, new Dictionary<int, IReadOnlyList<CraftMod>>(Pools), _descriptions, Words.ToList(), dictionary6, list, dictionary5.ToDictionary<KeyValuePair<string, List<CraftAnoint>>, string, IReadOnlyList<CraftAnoint>>((KeyValuePair<string, List<CraftAnoint>> g) => g.Key, (KeyValuePair<string, List<CraftAnoint>> g) => new List<CraftAnoint>(g.Value.ToArray()), StringComparer.Ordinal), dictionary4.ToDictionary<KeyValuePair<string, List<string>>, string, IReadOnlyList<string>>((KeyValuePair<string, List<string>> p) => p.Key, (KeyValuePair<string, List<string>> p) => new List<string>(p.Value.ToArray()), StringComparer.Ordinal))
+		{
+			Gems = new List<CraftGem>(list2.ToArray()),
+			Gives = new List<CraftGive>(list3.ToArray())
+		};
+	}
 
-    /// <summary>The `crafter` mode's JSON lines; other lines (the Gateway's own log) are skipped.</summary>
-    /// <param name="chinese">The client's Chinese words to show instead of the Gateway's English; null keeps the English
-    /// (the tests read the raw catalog).</param>
-    internal static CrafterCatalog Parse(string jsonLines, CrafterZh? chinese = null)
-    {
-        chinese ??= CrafterZh.Empty;
-        var classes = new Dictionary<string, string>(StringComparer.Ordinal);
-        var bases = new List<CraftBase>();
-        var mods = new Dictionary<string, CraftMod>(StringComparer.Ordinal);
-        var poolIds = new Dictionary<int, List<string>>();
-        var descriptions = new Dictionary<string, StatDescription>(StringComparer.Ordinal);
-        var words = new List<RareWord>();
-        foreach (string line in jsonLines.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
-            if (!line.StartsWith('{')) continue;
-            using var d = JsonDocument.Parse(line);
-            var e = d.RootElement;
-            switch (e.GetProperty("type").GetString())
-            {
-                case "class":
-                    classes[Str(e, "id")] = chinese.Class(Str(e, "id"), Str(e, "name"));
-                    break;
-                case "pool":
-                    poolIds[e.GetProperty("id").GetInt32()] = [.. e.GetProperty("mods").EnumerateArray().Select(m => m.GetString()!)];
-                    break;
-                case "mod":
-                    var mod = new CraftMod(Str(e, "id"), Str(e, "name"), Int(e, "generation"), Int(e, "domain"), Int(e, "level"),
-                        [.. e.GetProperty("families").EnumerateArray().Select(f => f.GetInt32())],
-                        [.. e.GetProperty("tags").EnumerateArray().Select(t => t.GetString()!)],
-                        [.. e.GetProperty("stats").EnumerateArray().Select(s => new CraftStat(Str(s, "id"), Int(s, "min"), Int(s, "max")))])
-                    { Display = chinese.Mod(Str(e, "id"), "") };
-                    mods[mod.Id] = mod;
-                    break;
-                case "base":
-                    var pools = new Dictionary<string, int>(StringComparer.Ordinal);
-                    foreach (string key in (string[])["pool", "crafted", "corrupted", "eldritch"])
-                        if (e.TryGetProperty(key, out var p)) pools[key] = p.GetInt32();
-                    if (e.TryGetProperty("influence", out var influence))
-                        foreach (var i in influence.EnumerateObject()) pools[i.Name] = i.Value.GetInt32();
-                    bases.Add(new CraftBase(Str(e, "id"), Str(e, "name"), Str(e, "class"), Int(e, "width"), Int(e, "height"),
-                        Int(e, "dropLevel"), [.. e.GetProperty("requirements").EnumerateArray().Select(r => r.GetInt32())], Int(e, "sockets"),
-                        e.GetProperty("quality").GetBoolean(), [.. e.GetProperty("implicits").EnumerateArray().Select(m => m.GetString()!)], pools,
-                        e.TryGetProperty("enchants", out var enchants) ? [.. enchants.EnumerateArray().Select(Enchant)] : [],
-                        e.TryGetProperty("cluster", out var cluster) ? Cluster(cluster) : null)
-                    { Display = chinese.Base(Str(e, "id"), "") });
-                    break;
-                case "desc":
-                    var description = ParseDescription(e);
-                    // The client's own Chinese wording of the same stats, laid over the English structure.
-                    if (chinese.Description(description.Stats) is { } translated)
-                        description = Align(description, translated);
-                    foreach (string stat in description.Stats) descriptions.TryAdd(stat, description);
-                    break;
-                case "word":
-                    int list = Int(e, "list");
-                    uint wordKey = e.GetProperty("key").GetUInt32();
-                    words.Add(new RareWord(list, wordKey, Str(e, "text")) { Display = chinese.Word(list, wordKey, "") });
-                    break;
-            }
-        }
-        var resolved = poolIds.ToDictionary(p => p.Key, p => (IReadOnlyList<CraftMod>)[.. p.Value.Select(mods.GetValueOrDefault).OfType<CraftMod>()]);
-        return new(classes, bases, mods, resolved, descriptions, words);
-    }
+	private static bool Bool(JsonElement e, string name)
+	{
+		if (e.TryGetProperty(name, out var value))
+		{
+			return value.GetBoolean();
+		}
+		return false;
+	}
 
-    internal static StatDescription ParseDescription(JsonElement e) => new(
-        [.. e.GetProperty("stats").EnumerateArray().Select(s => s.GetString()!)],
-        [.. e.GetProperty("variants").EnumerateArray().Select(v => new DescriptionVariant(
-            [.. v.GetProperty("when").EnumerateArray().Select(w => w.GetString()!)], Str(v, "text"),
-            [.. v.GetProperty("handlers").EnumerateArray().Select(h => (h[0].GetString()!, h[1].GetInt32()))]))]);
+	private CrafterCatalog(Dictionary<string, string> classes, List<CraftBase> bases, Dictionary<string, CraftMod> mods, Dictionary<int, IReadOnlyList<CraftMod>> pools, Dictionary<string, StatDescription> descriptions, List<RareWord> words, Dictionary<string, CraftPoolInfo>? modPools = null, List<CraftUnique>? uniques = null, Dictionary<string, IReadOnlyList<CraftAnoint>>? anoints = null, Dictionary<string, IReadOnlyList<string>>? uniquePools = null)
+	{
+		Classes = classes;
+		Bases = bases;
+		Mods = mods;
+		Pools = pools;
+		_descriptions = descriptions;
+		Words = words;
+		ModPools = modPools ?? new Dictionary<string, CraftPoolInfo>();
+		Uniques = uniques ?? new List<CraftUnique>();
+		Anoints = anoints ?? new Dictionary<string, IReadOnlyList<CraftAnoint>>();
+		UniquePools = uniquePools ?? new Dictionary<string, IReadOnlyList<string>>();
+	}
 
-    /// <summary>One of a base's "enchants": {"id", "values", "ranges": [[min, max] …]}.</summary>
-    static CraftEnchant Enchant(JsonElement e) => new(Str(e, "id"),
-        [.. e.GetProperty("values").EnumerateArray().Select(v => v.GetInt32())],
-        e.TryGetProperty("ranges", out var ranges) ? [.. ranges.EnumerateArray().Select(r => (r[0].GetInt32(), r[1].GetInt32()))] : []);
+	public static async Task<CrafterCatalog> LoadAsync()
+	{
+		string text = Repo.ServerDll("Gateway");
+		if (!File.Exists(text))
+		{
+			throw new FileNotFoundException(L.Text("{0} is not built yet: start the servers once (live.ps1 builds it)", new object[1] { text }));
+		}
+		DateTime built = File.GetLastWriteTimeUtc(text);
+		CrafterCatalog loaded = _loaded;
+		if (loaded != null && loaded.Built == built)
+		{
+			return loaded;
+		}
+		if (!HasCrafter(GatewayAssembly(text)))
+		{
+			throw new InvalidOperationException(NoCrafter);
+		}
+		CrafterCatalog crafterCatalog = Parse(await CommandCatalog.AskGateway(TimeSpan.FromSeconds(90L), text, "crafter")).WithExtension(ExtensionLines());
+		if (crafterCatalog.Bases.Count == 0)
+		{
+			throw new InvalidOperationException(NoCrafter);
+		}
+		crafterCatalog.Built = built;
+		_loaded = crafterCatalog;
+		return crafterCatalog;
+	}
 
-    /// <summary>A base's "cluster": {"size", "passives": {"mod", "min", "max"}, "sockets": [{"count", "mod"}],
-    /// "themes": [{"value", "name", "tag", "stats": [{"id", "value"}], "pool"}]}.</summary>
-    static CraftCluster Cluster(JsonElement e)
-    {
-        var passives = e.GetProperty("passives");
-        return new(Int(e, "size"), Str(passives, "mod"), Int(passives, "min"), Int(passives, "max"),
-            [.. e.GetProperty("sockets").EnumerateArray().Select(s => (Int(s, "count"), Str(s, "mod")))],
-            [.. e.GetProperty("themes").EnumerateArray().Select(t => new CraftTheme(Int(t, "value"), Str(t, "name"), Str(t, "tag"),
-                [.. t.GetProperty("stats").EnumerateArray().Select(s => new CraftStat(Str(s, "id"), Int(s, "value"), Int(s, "value")))], Int(t, "pool")))]);
-    }
+	private static IEnumerable<string> ExtensionLines()
+	{
+		string path = PortableTablePath("crafter-ext.jsonl");
+		try
+		{
+			if (File.Exists(path))
+			{
+				return File.ReadLines(path);
+			}
+		}
+		catch (Exception ex) when (((ex is IOException || ex is UnauthorizedAccessException) ? 1 : 0) != 0)
+		{
+		}
+		path = Path.Combine(SettingsStore.DataDirectory, "localization", "crafter-ext.jsonl");
+		try
+		{
+			if (File.Exists(path))
+			{
+				return File.ReadLines(path);
+			}
+		}
+		catch (Exception ex2) when (((ex2 is IOException || ex2 is UnauthorizedAccessException) ? 1 : 0) != 0)
+		{
+			return Array.Empty<string>();
+		}
+		return EmbeddedResourceLines("crafter-ext-full.jsonl");
+	}
 
-    static string Str(JsonElement e, string name) => e.GetProperty(name).GetString() ?? "";
-    static int Int(JsonElement e, string name) => e.GetProperty(name).GetInt32();
+	internal static IEnumerable<string> LanguageFileLines(string language)
+	{
+		string path = PortableTablePath("crafter." + language + ".jsonl");
+		try
+		{
+			if (File.Exists(path))
+			{
+				return File.ReadLines(path);
+			}
+		}
+		catch (Exception ex) when (((ex is IOException || ex is UnauthorizedAccessException) ? 1 : 0) != 0)
+		{
+		}
+		path = Path.Combine(SettingsStore.DataDirectory, "localization", "crafter." + language + ".jsonl");
+		try
+		{
+			if (File.Exists(path))
+			{
+				return File.ReadLines(path);
+			}
+		}
+		catch (Exception ex2) when (((ex2 is IOException || ex2 is UnauthorizedAccessException) ? 1 : 0) != 0)
+		{
+		}
+		if (!(language == "zh-CN"))
+		{
+			return Array.Empty<string>();
+		}
+		return EmbeddedResourceLines("crafter-full.jsonl");
+	}
 
-    /// <summary>
-    /// The English description's structure (its variants' conditions and handlers, which the Gateway is authoritative
-    /// for) carrying the client's Chinese words. The client repeats one line per value band ("1|2", "3|9" …) to colour
-    /// the value by tier, so its lines are taken once each, in order: a block whose distinct lines match the English
-    /// variants one-to-one is used whole, a one-line English block takes the first of them, and anything else keeps the
-    /// English (a wrong line would be worse than an untranslated one).
-    /// </summary>
-    static StatDescription Align(StatDescription english, StatDescription chinese)
-    {
-        var lines = new List<string>();
-        foreach (var variant in chinese.Variants)
-            if (variant.Text.Length > 0 && !lines.Contains(variant.Text)) lines.Add(variant.Text);
-        if (lines.Count == 0) return english;
-        if (lines.Count == english.Variants.Count)
-            return new(english.Stats, [.. english.Variants.Select((v, i) => new DescriptionVariant(v.When, lines[i], v.Handlers))]);
-        // Chinese words one line for several English variants ("允许的前缀 {0:+d}" for both more and fewer prefixes):
-        // the line's own sign carries the difference, so it reads for each.
-        if (lines.Count == 1)
-            return new(english.Stats, [.. english.Variants.Select(v => new DescriptionVariant(v.When, lines[0], v.Handlers))]);
-        return english;
-    }
+	internal static string PortableTablePath(string fileName)
+	{
+		return Path.Combine(AppContext.BaseDirectory, "localization", fileName);
+	}
 
-    /// <summary>A base's pool, for an item with these mods: a cluster jewel's affixes ("pool") are its theme's, where its
-    /// notables are; without a theme, and for every other pool, the base's own.</summary>
-    public IReadOnlyList<CraftMod> Pool(CraftBase b, string key, IEnumerable<CraftedMod>? mods = null) =>
-        Pools.TryGetValue(PoolId(b, key, mods), out var pool) ? pool : [];
+	internal static IEnumerable<string> EmbeddedResourceLines(string logicalName)
+	{
+		Assembly[] array = new Assembly[2]
+		{
+			Assembly.GetEntryAssembly(),
+			typeof(CrafterCatalog).Assembly
+		};
+		foreach (Assembly assembly in array)
+		{
+			if ((object)assembly == null)
+			{
+				continue;
+			}
+			try
+			{
+				string text = assembly.GetManifestResourceNames().FirstOrDefault(delegate(string n)
+				{
+					string text3 = n.Replace('/', '.');
+					return text3 == logicalName || text3.EndsWith("." + logicalName, StringComparison.Ordinal);
+				});
+				if (text == null)
+				{
+					continue;
+				}
+				using Stream stream = assembly.GetManifestResourceStream(text);
+				if (stream == null)
+				{
+					continue;
+				}
+				using StreamReader streamReader = new StreamReader(stream);
+				List<string> list = new List<string>();
+				while (true)
+				{
+					string text2 = streamReader.ReadLine();
+					if (text2 == null)
+					{
+						break;
+					}
+					list.Add(text2);
+				}
+				return list;
+			}
+			catch (Exception ex) when (((ex is IOException || ex is ArgumentException) ? 1 : 0) != 0)
+			{
+			}
+		}
+		return Array.Empty<string>();
+	}
 
-    /// <summary>The id of that pool, or -1 when the base has none of the kind.</summary>
-    public int PoolId(CraftBase b, string key, IEnumerable<CraftedMod>? mods = null) =>
-        key == "pool" && mods is not null && Theme(b, mods) is { } theme ? theme.Pool : b.Pools.GetValueOrDefault(key, -1);
+	internal static void ReleasePortableTables()
+	{
+		(string, string)[] array = new(string, string)[2]
+		{
+			("crafter-ext.jsonl", "crafter-ext-full.jsonl"),
+			("crafter.zh-CN.jsonl", "crafter-full.jsonl")
+		};
+		for (int i = 0; i < array.Length; i++)
+		{
+			(string, string) tuple = array[i];
+			string item = tuple.Item1;
+			string item2 = tuple.Item2;
+			string text = PortableTablePath(item);
+			if (File.Exists(text) && new FileInfo(text).Length > 0)
+			{
+				continue;
+			}
+			List<string> list = EmbeddedResourceLines(item2).ToList();
+			if (list.Count != 0)
+			{
+				try
+				{
+					Directory.CreateDirectory(Path.GetDirectoryName(text));
+					File.WriteAllLines(text, list);
+				}
+				catch (Exception ex) when (((ex is IOException || ex is UnauthorizedAccessException) ? 1 : 0) != 0)
+				{
+				}
+			}
+		}
+	}
 
-    /// <summary>The stat of a cluster jewel's passives mod whose value is the theme.</summary>
-    public const string ThemeStat = "local_jewel_expansion_passive_node_index";
+	internal static string GatewayAssembly(string gateway)
+	{
+		if (!gateway.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
+		{
+			if (!gateway.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+			{
+				return gateway + ".dll";
+			}
+			return gateway.Substring(0, gateway.Length - 4) + ".dll";
+		}
+		return gateway;
+	}
 
-    /// <summary>Which of the passives mod's values is the theme, or -1 (not a cluster jewel, or a Gateway without it).</summary>
-    public int ThemeIndex(CraftBase b) =>
-        b.Cluster is { } cluster && Mods.GetValueOrDefault(cluster.Passives) is { } mod ? mod.Stats.ToList().FindIndex(s => s.Id == ThemeStat) : -1;
+	internal static bool HasCrafter(string assembly)
+	{
+		try
+		{
+			using FileStream peStream = File.OpenRead(assembly);
+			using PEReader pEReader = new PEReader((Stream)peStream);
+			if (!pEReader.HasMetadata)
+			{
+				return false;
+			}
+			MetadataReader metadata = pEReader.GetMetadataReader();
+			return metadata.TypeDefinitions.Any((TypeDefinitionHandle t) => metadata.StringComparer.Equals(metadata.GetTypeDefinition(t).Name, "ItemCrafter"));
+		}
+		catch (Exception ex) when (((ex is IOException || ex is UnauthorizedAccessException || ex is BadImageFormatException || ex is InvalidOperationException) ? 1 : 0) != 0)
+		{
+			return false;
+		}
+	}
 
-    /// <summary>The theme a cluster jewel's mods name, or null: no cluster jewel, or a value that is no theme of its size.</summary>
-    public CraftTheme? Theme(CraftBase b, IEnumerable<CraftedMod> mods)
-    {
-        int at = ThemeIndex(b);
-        return at >= 0 && mods.FirstOrDefault(m => m.Id == b.Cluster!.Passives) is { } passives && at < passives.Values.Count
-            ? b.Cluster!.Themes.FirstOrDefault(t => t.Value == passives.Values[at]) : null;
-    }
+	private static bool Complete(JsonElement e, string? kind)
+	{
+		JsonElement value;
+		switch (kind)
+		{
+		case "mod":
+			return e.TryGetProperty("id", out value) && e.TryGetProperty("name", out value) && e.TryGetProperty("generation", out value) && e.TryGetProperty("domain", out value) && e.TryGetProperty("level", out value) && e.TryGetProperty("stats", out value) && e.TryGetProperty("families", out value) && e.TryGetProperty("tags", out value);
+		case "base":
+			return e.TryGetProperty("id", out value) && e.TryGetProperty("name", out value) && e.TryGetProperty("class", out value) && e.TryGetProperty("width", out value) && e.TryGetProperty("height", out value) && e.TryGetProperty("dropLevel", out value) && e.TryGetProperty("requirements", out value) && e.TryGetProperty("quality", out value) && e.TryGetProperty("implicits", out value);
+		case "modname":
+		case "class":
+			return e.TryGetProperty("id", out value) && e.TryGetProperty("name", out value);
+		case "pool":
+			return e.TryGetProperty("id", out value) && e.TryGetProperty("mods", out value);
+		default:
+			return true;
+		}
+	}
 
-    /// <summary>The lines the game shows for a theme, which it words from the theme's value alone: "Added Small Passive
-    /// Skills grant: 12% increased Fire Damage", one for each thing a small passive grants.</summary>
-    public IReadOnlyList<string> ThemeLines(CraftTheme theme) =>
-        [.. ThemeStats(theme, Description).Select(l => "Added Small Passive Skills grant: " + l)];
+	internal static CrafterCatalog Parse(string jsonLines)
+	{
+		Dictionary<string, string> dictionary = new Dictionary<string, string>(StringComparer.Ordinal);
+		List<CraftBase> list = new List<CraftBase>();
+		Dictionary<string, CraftMod> mods = new Dictionary<string, CraftMod>(StringComparer.Ordinal);
+		Dictionary<int, List<string>> dictionary2 = new Dictionary<int, List<string>>();
+		Dictionary<string, StatDescription> dictionary3 = new Dictionary<string, StatDescription>(StringComparer.Ordinal);
+		List<RareWord> list2 = new List<RareWord>();
+		List<CraftGem> list3 = new List<CraftGem>();
+		List<CraftGive> list4 = new List<CraftGive>();
+		string[] array = jsonLines.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+		foreach (string text in array)
+		{
+			if (!text.StartsWith('{'))
+			{
+				continue;
+			}
+			using JsonDocument jsonDocument = JsonDocument.Parse(text);
+			JsonElement rootElement = jsonDocument.RootElement;
+			string kind = (rootElement.TryGetProperty("type", out var value) ? value.GetString() : null);
+			if (!Complete(rootElement, kind))
+			{
+				continue;
+			}
+			string text2 = rootElement.GetProperty("type").GetString();
+			if (text2 == null)
+			{
+				continue;
+			}
+			switch (text2.Length)
+			{
+			case 4:
+				switch (text2[0])
+				{
+				case 'p':
+					if (text2 == "pool")
+					{
+						dictionary2[rootElement.GetProperty("id").GetInt32()] = (from m in rootElement.GetProperty("mods").EnumerateArray()
+							select m.GetString()).ToList();
+					}
+					break;
+				case 'b':
+				{
+					if (!(text2 == "base"))
+					{
+						break;
+					}
+					Dictionary<string, int> dictionary4 = new Dictionary<string, int>(StringComparer.Ordinal);
+					string[] array2 = new string[4] { "pool", "crafted", "corrupted", "eldritch" };
+					foreach (string text4 in array2)
+					{
+						if (rootElement.TryGetProperty(text4, out var value3))
+						{
+							dictionary4[text4] = value3.GetInt32();
+						}
+					}
+					if (rootElement.TryGetProperty("influence", out var value4))
+					{
+						foreach (JsonProperty item in value4.EnumerateObject())
+						{
+							dictionary4[item.Name] = item.Value.GetInt32();
+						}
+					}
+					string id2 = Str(rootElement, "id");
+					string name2 = Str(rootElement, "name");
+					string text5 = Str(rootElement, "class");
+					int width = Int(rootElement, "width");
+					int height = Int(rootElement, "height");
+					int dropLevel2 = Int(rootElement, "dropLevel");
+					List<int> list6 = new List<int>();
+					list6.AddRange(from r in rootElement.GetProperty("requirements").EnumerateArray()
+						select r.GetInt32());
+					List<int> requirements = new List<int>(list6);
+					int sockets = Int(rootElement, "sockets");
+					bool boolean = rootElement.GetProperty("quality").GetBoolean();
+					List<string> list7 = new List<string>();
+					list7.AddRange(from m in rootElement.GetProperty("implicits").EnumerateArray()
+						select m.GetString());
+					List<string> implicits = new List<string>(list7);
+					IReadOnlyList<CraftEnchant> enchants;
+					if (!rootElement.TryGetProperty("enchants", out var value5))
+					{
+						IReadOnlyList<CraftEnchant> readOnlyList = Array.Empty<CraftEnchant>();
+						enchants = readOnlyList;
+					}
+					else
+					{
+						List<CraftEnchant> list8 = new List<CraftEnchant>();
+						list8.AddRange(value5.EnumerateArray().Select(Enchant));
+						IReadOnlyList<CraftEnchant> readOnlyList = new List<CraftEnchant>(list8);
+						enchants = readOnlyList;
+					}
+					list.Add(new CraftBase(id2, name2, text5, width, height, dropLevel2, requirements, sockets, boolean, implicits, dictionary4, enchants, rootElement.TryGetProperty("cluster", out var value6) ? Cluster(value6) : null));
+					break;
+				}
+				case 'd':
+				{
+					if (!(text2 == "desc"))
+					{
+						break;
+					}
+					StatDescription statDescription = ParseDescription(rootElement);
+					foreach (string stat in statDescription.Stats)
+					{
+						dictionary3.TryAdd(stat, statDescription);
+					}
+					break;
+				}
+				case 'w':
+					if (text2 == "word")
+					{
+						list2.Add(new RareWord(Int(rootElement, "list"), rootElement.GetProperty("key").GetUInt32(), Str(rootElement, "text")));
+					}
+					break;
+				case 'g':
+					if (text2 == "give")
+					{
+						string id = Str(rootElement, "id");
+						string name = Str(rootElement, "name");
+						string text3 = Str(rootElement, "class");
+						int maxStack = Int(rootElement, "maxStack");
+						int dropLevel = Int(rootElement, "dropLevel");
+						List<int> list5 = new List<int>();
+						list5.AddRange(from r in rootElement.GetProperty("requirements").EnumerateArray()
+							select r.GetInt32());
+						list4.Add(new CraftGive(id, name, text3, maxStack, dropLevel, new List<int>(list5))
+						{
+							Zh = ((rootElement.TryGetProperty("zh", out var value2) && value2.ValueKind == JsonValueKind.String) ? value2.GetString() : null)
+						});
+					}
+					break;
+				}
+				break;
+			case 3:
+				switch (text2[0])
+				{
+				case 'm':
+					if (text2 == "mod")
+					{
+						string id4 = Str(rootElement, "id");
+						string name4 = Str(rootElement, "name");
+						int generation = Int(rootElement, "generation");
+						int domain = Int(rootElement, "domain");
+						int level = Int(rootElement, "level");
+						List<int> list10 = new List<int>();
+						list10.AddRange(from f in rootElement.GetProperty("families").EnumerateArray()
+							select f.GetInt32());
+						List<int> families = new List<int>(list10);
+						List<string> list11 = new List<string>();
+						list11.AddRange(from t in rootElement.GetProperty("tags").EnumerateArray()
+							select t.GetString());
+						List<string> tags = new List<string>(list11);
+						List<CraftStat> list12 = new List<CraftStat>();
+						list12.AddRange(from s in rootElement.GetProperty("stats").EnumerateArray()
+							select new CraftStat(Str(s, "id"), Int(s, "min"), Int(s, "max")));
+						CraftMod craftMod = new CraftMod(id4, name4, generation, domain, level, families, tags, new List<CraftStat>(list12));
+						mods[craftMod.Id] = craftMod;
+					}
+					break;
+				case 'g':
+				{
+					if (!(text2 == "gem"))
+					{
+						break;
+					}
+					string id3 = Str(rootElement, "id");
+					string name3 = Str(rootElement, "name");
+					string text6 = Str(rootElement, "class");
+					bool support = Bool(rootElement, "support");
+					int colour = Int(rootElement, "colour");
+					bool awakened = Bool(rootElement, "awakened");
+					bool exceptional = Bool(rootElement, "exceptional");
+					int maxLevel = Int(rootElement, "maxLevel");
+					IReadOnlyList<string> variants;
+					if (!rootElement.TryGetProperty("variants", out var value7) || value7.ValueKind != JsonValueKind.Array)
+					{
+						IReadOnlyList<string> readOnlyList2 = Array.Empty<string>();
+						variants = readOnlyList2;
+					}
+					else
+					{
+						List<string> list9 = new List<string>();
+						list9.AddRange(from v in value7.EnumerateArray()
+							select v.GetString());
+						IReadOnlyList<string> readOnlyList2 = new List<string>(list9);
+						variants = readOnlyList2;
+					}
+					list3.Add(new CraftGem(id3, name3, text6, support, colour, awakened, exceptional, maxLevel, variants)
+					{
+						Zh = ((rootElement.TryGetProperty("zh", out var value8) && value8.ValueKind == JsonValueKind.String) ? value8.GetString() : null),
+						SupportIndex = ((rootElement.TryGetProperty("supportIndex", out var value9) && value9.ValueKind == JsonValueKind.Number) ? value9.GetInt32() : 0)
+					});
+					break;
+				}
+				}
+				break;
+			case 5:
+				if (text2 == "class")
+				{
+					dictionary[Str(rootElement, "id")] = Str(rootElement, "name");
+				}
+				break;
+			}
+		}
+		Dictionary<int, IReadOnlyList<CraftMod>> pools = ((IEnumerable<KeyValuePair<int, List<string>>>)dictionary2).ToDictionary((Func<KeyValuePair<int, List<string>>, int>)((KeyValuePair<int, List<string>> p) => p.Key), (Func<KeyValuePair<int, List<string>>, IReadOnlyList<CraftMod>>)delegate(KeyValuePair<int, List<string>> p)
+		{
+			List<CraftMod> list13 = new List<CraftMod>();
+			list13.AddRange(p.Value.Select(((IReadOnlyDictionary<string, CraftMod>)mods).GetValueOrDefault<string, CraftMod>).OfType<CraftMod>());
+			return new List<CraftMod>(list13);
+		});
+		return new CrafterCatalog(dictionary, list, mods, pools, dictionary3, list2)
+		{
+			Gems = list3,
+			Gives = list4
+		};
+	}
 
-    internal static IReadOnlyList<string> ThemeStats(CraftTheme theme, Func<string, StatDescription?> describe) =>
-        ModText.Lines(new CraftMod("", "", 0, 0, 0, [], [], theme.Stats), describe, null);
+	internal static StatDescription ParseDescription(JsonElement e)
+	{
+		List<string> list = new List<string>();
+		list.AddRange(from s in e.GetProperty("stats").EnumerateArray()
+			select s.GetString());
+		List<string> stats = new List<string>(list);
+		List<DescriptionVariant> list2 = new List<DescriptionVariant>();
+		list2.AddRange(e.GetProperty("variants").EnumerateArray().Select(delegate(JsonElement v)
+		{
+			List<string> list3 = new List<string>();
+			list3.AddRange(from w in v.GetProperty("when").EnumerateArray()
+				select w.GetString());
+			List<string> when = new List<string>(list3);
+			string text = Str(v, "text");
+			List<(string, int)> list4 = new List<(string, int)>();
+			list4.AddRange(from h in v.GetProperty("handlers").EnumerateArray()
+				select (h[0].GetString(), h[1].GetInt32()));
+			return new DescriptionVariant(when, text, new List<(string, int)>(list4));
+		}));
+		return new StatDescription(stats, new List<DescriptionVariant>(list2));
+	}
 
-    /// <summary>The lines of a mod on an item of the base, with its values. A cluster jewel's passives mod also reads
-    /// with its theme's lines.</summary>
-    public IReadOnlyList<string> Lines(CraftBase? b, CraftedMod m, CraftMod mod) =>
-        b?.Cluster?.Passives == mod.Id && Theme(b, [m]) is { } theme ? [.. Lines(mod, m.Values), .. ThemeLines(theme)] : Lines(mod, m.Values);
+	private static CraftEnchant Enchant(JsonElement e)
+	{
+		string id = Str(e, "id");
+		List<int> list = new List<int>();
+		list.AddRange(from v in e.GetProperty("values").EnumerateArray()
+			select v.GetInt32());
+		List<int> values = new List<int>(list);
+		IReadOnlyList<(int, int)> ranges;
+		if (!e.TryGetProperty("ranges", out var value))
+		{
+			IReadOnlyList<(int, int)> readOnlyList = Array.Empty<(int, int)>();
+			ranges = readOnlyList;
+		}
+		else
+		{
+			List<(int, int)> list2 = new List<(int, int)>();
+			list2.AddRange(from r in value.EnumerateArray()
+				select (r[0].GetInt32(), r[1].GetInt32()));
+			IReadOnlyList<(int, int)> readOnlyList = new List<(int, int)>(list2);
+			ranges = readOnlyList;
+		}
+		return new CraftEnchant(id, values, ranges);
+	}
 
-    public StatDescription? Description(string stat) => _descriptions.GetValueOrDefault(stat);
+	private static CraftCluster Cluster(JsonElement e)
+	{
+		JsonElement property = e.GetProperty("passives");
+		int size = Int(e, "size");
+		string passives = Str(property, "mod");
+		int min = Int(property, "min");
+		int max = Int(property, "max");
+		List<(int, string)> list = new List<(int, string)>();
+		list.AddRange(from s in e.GetProperty("sockets").EnumerateArray()
+			select (Int(s, "count"), Str(s, "mod")));
+		List<(int, string)> sockets = new List<(int, string)>(list);
+		List<CraftTheme> list2 = new List<CraftTheme>();
+		list2.AddRange(e.GetProperty("themes").EnumerateArray().Select(delegate(JsonElement t)
+		{
+			int value = Int(t, "value");
+			string name = Str(t, "name");
+			string tag = Str(t, "tag");
+			List<CraftStat> list3 = new List<CraftStat>();
+			list3.AddRange(from s in t.GetProperty("stats").EnumerateArray()
+				select new CraftStat(Str(s, "id"), Int(s, "value"), Int(s, "value")));
+			return new CraftTheme(value, name, tag, new List<CraftStat>(list3), Int(t, "pool"));
+		}));
+		return new CraftCluster(size, passives, min, max, sockets, new List<CraftTheme>(list2));
+	}
 
-    /// <summary>The mods a new item of the base has: its enchantments with the base's values (a cluster jewel adds no
-    /// passive without them), then its implicits at their best.</summary>
-    public List<CraftedMod> NewMods(CraftBase b) =>
-        [.. b.Enchants.Where(e => Mods.ContainsKey(e.Id)).Select(e => new CraftedMod { Id = e.Id, Section = "enchant", Values = [.. e.Values] }),
-         .. b.Implicits.Select(Mods.GetValueOrDefault).OfType<CraftMod>().Select(m => NewMod(b, m, "implicit"))];
+	private static string Str(JsonElement e, string name)
+	{
+		return e.GetProperty(name).GetString() ?? "";
+	}
 
-    /// <summary>A mod as it is added to an item of the base: an enchantment of the base with the base's values, any other
-    /// at the top of its range.</summary>
-    public static CraftedMod NewMod(CraftBase? b, CraftMod mod, string section) =>
-        section == "enchant" && b?.Enchants.FirstOrDefault(e => e.Id == mod.Id) is { } enchant
-            ? new() { Id = mod.Id, Section = section, Values = [.. enchant.Values] }
-            : new() { Id = mod.Id, Section = section, Values = [.. mod.Stats.Select(s => Math.Max(s.Min, s.Max))] };
+	private static int Int(JsonElement e, string name)
+	{
+		return e.GetProperty(name).GetInt32();
+	}
 
-    /// <summary>The range of one value of a mod on an item of the base: the base's for one of its enchantments (the game's
-    /// data gives a cluster jewel's passive count no range of its own), else the mod's.</summary>
-    public static (int Min, int Max) Range(CraftBase? b, CraftedMod m, CraftMod mod, int index)
-    {
-        if (m.Section == "enchant" && b?.Enchants.FirstOrDefault(e => e.Id == m.Id) is { } enchant && index < enchant.Ranges.Count)
-            return enchant.Ranges[index];
-        var stat = mod.Stats[index];
-        return (Math.Min(stat.Min, stat.Max), Math.Max(stat.Min, stat.Max));
-    }
+	public IReadOnlyList<CraftMod> Pool(CraftBase b, string key, IEnumerable<CraftedMod>? mods = null)
+	{
+		if (!Pools.TryGetValue(PoolId(b, key, mods), out IReadOnlyList<CraftMod> value))
+		{
+			return Array.Empty<CraftMod>();
+		}
+		return value;
+	}
 
-    /// <summary>The mod's tier among the pool's mods of its group: 1 the highest level.</summary>
-    public int Tier(int pool, CraftMod mod)
-    {
-        lock (_tiers)
-        {
-            if (!_tiers.TryGetValue(pool, out var tiers))
-            {
-                tiers = new Dictionary<string, int>(StringComparer.Ordinal);
-                foreach (var group in Pools.GetValueOrDefault(pool, []).GroupBy(m => m.Group))
-                {
-                    int tier = 1;
-                    foreach (var m in group.OrderByDescending(m => m.Level)) tiers[m.Id] = tier++;
-                }
-                _tiers[pool] = tiers;
-            }
-            return tiers.GetValueOrDefault(mod.Id, 1);
-        }
-    }
+	public int PoolId(CraftBase b, string key, IEnumerable<CraftedMod>? mods = null)
+	{
+		if (key == "pool" && mods != null)
+		{
+			CraftTheme craftTheme = Theme(b, mods);
+			if ((object)craftTheme != null)
+			{
+				return craftTheme.Pool;
+			}
+		}
+		return b.Pools.GetValueOrDefault(key, -1);
+	}
 
-    /// <summary>The other tiers of a mod's group in the same pool, best first.</summary>
-    public IReadOnlyList<CraftMod> Tiers(int pool, CraftMod mod) =>
-        [.. Pools.GetValueOrDefault(pool, []).Where(m => m.Group == mod.Group).OrderByDescending(m => m.Level)];
+	public int ThemeIndex(CraftBase b)
+	{
+		CraftCluster cluster = b.Cluster;
+		if ((object)cluster != null)
+		{
+			CraftMod valueOrDefault = Mods.GetValueOrDefault(cluster.Passives);
+			if ((object)valueOrDefault != null)
+			{
+				return valueOrDefault.Stats.ToList().FindIndex((CraftStat s) => s.Id == "local_jewel_expansion_passive_node_index");
+			}
+		}
+		return -1;
+	}
 
-    /// <summary>The lines the game shows for a mod: with these values, or its roll ranges ("(71-85) to maximum Life").</summary>
-    public IReadOnlyList<string> Lines(CraftMod mod, IReadOnlyList<int>? values = null) => ModText.Lines(mod, Description, values);
-}
+	public CraftTheme? Theme(CraftBase b, IEnumerable<CraftedMod> mods)
+	{
+		int at = ThemeIndex(b);
+		if (at >= 0)
+		{
+			CraftedMod passives = mods.FirstOrDefault((CraftedMod m) => m.Id == b.Cluster.Passives);
+			if (passives != null && at < passives.Values.Count)
+			{
+				return b.Cluster.Themes.FirstOrDefault((CraftTheme t) => t.Value == passives.Values[at]);
+			}
+		}
+		return null;
+	}
 
-/// <summary>
-/// The game's wording of a mod's stats from its stat descriptions (the server's Agents/docs/dev/item-crafter.md): each
-/// description is used once, its first variant whose conditions the values meet gives the line, and handlers change a
-/// value before it is shown.
-/// </summary>
-static class ModText
-{
-    public static IReadOnlyList<string> Lines(CraftMod mod, Func<string, StatDescription?> describe, IReadOnlyList<int>? values)
-    {
-        var lines = new List<string>();
-        var done = new HashSet<StatDescription>(ReferenceEqualityComparer.Instance);
-        foreach (var stat in mod.Stats)
-        {
-            if (describe(stat.Id) is not { } d || !done.Add(d)) continue;
-            var ranges = d.Stats.Select(id =>
-            {
-                int i = IndexOf(mod, id);
-                if (i < 0) return (0, 0);
-                return values is null ? (mod.Stats[i].Min, mod.Stats[i].Max) : (i < values.Count ? (values[i], values[i]) : (mod.Stats[i].Min, mod.Stats[i].Max));
-            }).ToArray();
-            if (Format(d, ranges) is { Length: > 0 } line) lines.AddRange(line.Split('\n'));
-        }
-        return lines;
-    }
+	public IReadOnlyList<string> ThemeLines(CraftTheme theme)
+	{
+		List<string> list = new List<string>();
+		list.AddRange(from l in ThemeStats(theme, Description)
+			select "Added Small Passive Skills grant: " + l);
+		return new List<string>(list);
+	}
 
-    static int IndexOf(CraftMod mod, string stat)
-    {
-        for (int i = 0; i < mod.Stats.Count; i++) if (mod.Stats[i].Id == stat) return i;
-        return -1;
-    }
+	internal static IReadOnlyList<string> ThemeStats(CraftTheme theme, Func<string, StatDescription?> describe)
+	{
+		return ModText.Lines(new CraftMod("", "", 0, 0, 0, Array.Empty<int>(), Array.Empty<string>(), theme.Stats), describe, null);
+	}
 
-    static readonly Regex Placeholder = new(@"\{(\d*)(?::([^}]*))?\}", RegexOptions.Compiled);
+	public IReadOnlyList<string> Lines(CraftBase? b, CraftedMod m, CraftMod mod)
+	{
+		if (b?.Cluster?.Passives == mod.Id)
+		{
+			CraftTheme craftTheme = Theme(b, new List<CraftedMod> { m });
+			if ((object)craftTheme != null)
+			{
+				IReadOnlyList<string> readOnlyList = Lines(mod, m.Values);
+				IReadOnlyList<string> readOnlyList2 = ThemeLines(craftTheme);
+				int num = 0;
+				string[] array = new string[readOnlyList.Count + readOnlyList2.Count];
+				foreach (string item in readOnlyList)
+				{
+					array[num] = item;
+					num++;
+				}
+				foreach (string item2 in readOnlyList2)
+				{
+					array[num] = item2;
+					num++;
+				}
+				return new List<string>(array);
+			}
+		}
+		return Lines(mod, m.Values);
+	}
 
-    /// <summary>The line for these values (min and max of each stat, the same for a rolled mod), or null when no variant
-    /// applies (a value of 0 for a description that only words other values).</summary>
-    internal static string? Format(StatDescription d, IReadOnlyList<(int Min, int Max)> ranges)
-    {
-        var variant = d.Variants.FirstOrDefault(v => Matches(v, ranges.Select(r => r.Max).ToList()))
-            ?? d.Variants.FirstOrDefault(v => Matches(v, ranges.Select(r => r.Min).ToList()));
-        if (variant is null) return null;
-        // The game words this value as the passive of that number (a cluster jewel's "Added Small Passive Skills grant: …"),
-        // which the catalog does not hold: no line, rather than the bare number.
-        if (variant.Handlers.Any(h => h.Name == "tree_expansion_jewel_passive")) return null;
-        int next = 0;
-        // A line break in a description is written "\n", as in the client's file.
-        return Placeholder.Replace(variant.Text.Replace("\\n", "\n"), m =>
-        {
-            int index = m.Groups[1].Length > 0 ? int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) : next++;
-            if (index >= ranges.Count) return m.Value;
-            bool plus = m.Groups[2].Value.StartsWith('+');
-            var handlers = variant.Handlers.Where(h => h.Stat == index + 1).Select(h => h.Name).ToList();
-            var (min, max) = ranges[index];
-            double a = Handle(min, handlers, out int decimals, out bool fixedPoint), b = Handle(max, handlers, out _, out _);
-            (a, b) = (Math.Min(a, b), Math.Max(a, b));
-            string Number(double v) => v.ToString(fixedPoint ? "F" + decimals : "0." + new string('#', decimals), CultureInfo.InvariantCulture);
-            if (a == b) return (plus && a > 0 ? "+" : "") + Number(a);
-            if (a >= 0) return $"{(plus ? "+" : "")}({Number(a)}-{Number(b)})";
-            if (b <= 0) return $"-({Number(-b)}-{Number(-a)})";
-            return $"({Number(a)} to {Number(b)})";
-        });
-    }
+	public StatDescription? Description(string stat)
+	{
+		return _descriptions.GetValueOrDefault(stat);
+	}
 
-    /// <summary>Every condition holds: "#" any, "5" exactly, "1|#" at least, "#|-1" at most, "1|5" between, "!0" not.</summary>
-    static bool Matches(DescriptionVariant v, IReadOnlyList<int> values)
-    {
-        for (int i = 0; i < v.When.Count && i < values.Count; i++)
-        {
-            string c = v.When[i];
-            int value = values[i];
-            if (c == "#") continue;
-            if (c.StartsWith('!')) { if (int.TryParse(c[1..], out int not) && value == not) return false; continue; }
-            int bar = c.IndexOf('|');
-            if (bar < 0) { if (int.TryParse(c, out int exact) && value != exact) return false; continue; }
-            string lo = c[..bar], hi = c[(bar + 1)..];
-            if (lo != "#" && int.TryParse(lo, out int min) && value < min) return false;
-            if (hi != "#" && int.TryParse(hi, out int max) && value > max) return false;
-        }
-        return true;
-    }
+	public List<CraftedMod> NewMods(CraftBase b)
+	{
+		List<CraftedMod> list = new List<CraftedMod>();
+		list.AddRange(from e in b.Enchants
+			where Mods.ContainsKey(e.Id)
+			select new CraftedMod
+			{
+				Id = e.Id,
+				Section = "enchant",
+				Values = e.Values.ToList()
+			});
+		list.AddRange(from m in b.Implicits.Select(Mods.GetValueOrDefault<string, CraftMod>).OfType<CraftMod>()
+			select NewMod(b, m, "implicit"));
+		return list;
+	}
 
-    /// <summary>A value through the description's handlers, and how many decimals it shows (fixed: always that many).</summary>
-    static double Handle(int raw, IReadOnlyList<string> handlers, out int decimals, out bool fixedPoint)
-    {
-        double v = raw;
-        decimals = 0;
-        fixedPoint = false;
-        foreach (string h in handlers)
-        {
-            (double factor, double add, int places) = h switch
-            {
-                "negate" => (-1, 0, 0),
-                "negate_and_double" => (-2, 0, 0),
-                "double" => (2, 0, 0),
-                "times_twenty" => (20, 0, 0),
-                "times_one_point_five" => (1.5, 0, 1),
-                "30%_of_value" => (0.3, 0, 1),
-                "60%_of_value" => (0.6, 0, 1),
-                "plus_two_hundred" => (1, 200, 0),
-                "multiplicative_damage_modifier" => (1, 100, 0),
-                "divide_by_one_hundred_and_negate" => (-0.01, 0, 2),
-                "permyriad_per_minute_to_%_per_second" => (1 / 6000d, 0, 2),
-                "old_leech_percent" => (0.2, 0, 2),
-                "old_leech_permyriad" => (1 / 500d, 0, 2),
-                "locations_to_metres" => (0.1, 0, 1),
-                "deciseconds_to_seconds" => (0.1, 0, 1),
-                "divide_by_twenty_then_double_0dp" => (0.1, 0, 0),
-                _ when h.StartsWith("divide_by_one_hundred", StringComparison.Ordinal) => (0.01, 0, 2),
-                _ when h.StartsWith("divide_by_one_thousand", StringComparison.Ordinal) => (0.001, 0, 3),
-                _ when h.StartsWith("per_minute_to_per_second", StringComparison.Ordinal) => (1 / 60d, 0, 1),
-                _ when h.StartsWith("milliseconds_to_seconds", StringComparison.Ordinal) => (0.001, 0, 2),
-                _ when h.StartsWith("divide_by_", StringComparison.Ordinal) => (1d / Divisor(h), 0, 1),
-                _ => (1, 0, 0),
-            };
-            v = v * factor + add;
-            decimals = Math.Max(decimals, places);
-            // "_0dp", "_1dp", "_2dp" fix the decimals; "_if_required" only allows them.
-            if (Regex.Match(h, @"_(\d)dp(_if_required)?$") is { Success: true } dp)
-            {
-                decimals = int.Parse(dp.Groups[1].Value, CultureInfo.InvariantCulture);
-                fixedPoint = !dp.Groups[2].Success && decimals > 0;
-            }
-        }
-        if (decimals == 0) v = Math.Round(v, MidpointRounding.ToZero);
-        return Math.Round(v, decimals);
-    }
+	public static CraftedMod NewMod(CraftBase? b, CraftMod mod, string section)
+	{
+		if (section == "enchant")
+		{
+			CraftEnchant craftEnchant = b?.Enchants.FirstOrDefault((CraftEnchant e) => e.Id == mod.Id);
+			if ((object)craftEnchant != null)
+			{
+				return new CraftedMod
+				{
+					Id = mod.Id,
+					Section = section,
+					Values = craftEnchant.Values.ToList()
+				};
+			}
+		}
+		return new CraftedMod
+		{
+			Id = mod.Id,
+			Section = section,
+			Values = mod.Stats.Select((CraftStat s) => Math.Max(s.Min, s.Max)).ToList()
+		};
+	}
 
-    static double Divisor(string handler) => handler["divide_by_".Length..].Split('_')[0] switch
-    {
-        "two" => 2, "three" => 3, "four" => 4, "five" => 5, "six" => 6, "ten" => 10, "twelve" => 12, "fifteen" => 15,
-        "twenty" => 20, "fifty" => 50, _ => 1,
-    };
+	public static (int Min, int Max) Range(CraftBase? b, CraftedMod m, CraftMod mod, int index)
+	{
+		if (m.Section == "enchant")
+		{
+			CraftEnchant craftEnchant = b?.Enchants.FirstOrDefault((CraftEnchant e) => e.Id == m.Id);
+			if ((object)craftEnchant != null && index < craftEnchant.Ranges.Count)
+			{
+				return craftEnchant.Ranges[index];
+			}
+		}
+		CraftStat craftStat = mod.Stats[index];
+		return (Min: Math.Min(craftStat.Min, craftStat.Max), Max: Math.Max(craftStat.Min, craftStat.Max));
+	}
+
+	public int Tier(int pool, CraftMod mod)
+	{
+		lock (_tiers)
+		{
+			if (!_tiers.TryGetValue(pool, out Dictionary<string, int> value))
+			{
+				value = new Dictionary<string, int>(StringComparer.Ordinal);
+				foreach (IGrouping<string, CraftMod> item in from m in Pools.GetValueOrDefault(pool, Array.Empty<CraftMod>())
+					group m by m.Group)
+				{
+					int num = 1;
+					foreach (CraftMod item2 in item.OrderByDescending((CraftMod m) => m.Level))
+					{
+						value[item2.Id] = num++;
+					}
+				}
+				_tiers[pool] = value;
+			}
+			return value.GetValueOrDefault(mod.Id, 1);
+		}
+	}
+
+	public IReadOnlyList<CraftMod> Tiers(int pool, CraftMod mod)
+	{
+		List<CraftMod> list = new List<CraftMod>();
+		list.AddRange(from m in Pools.GetValueOrDefault(pool, Array.Empty<CraftMod>())
+			where m.Group == mod.Group
+			orderby m.Level descending
+			select m);
+		return new List<CraftMod>(list);
+	}
+
+	public IReadOnlyList<string> Lines(CraftMod mod, IReadOnlyList<int>? values = null)
+	{
+		return ModText.Lines(mod, Description, values);
+	}
 }

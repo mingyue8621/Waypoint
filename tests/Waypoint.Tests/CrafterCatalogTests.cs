@@ -320,31 +320,33 @@ public class CrafterCatalogTests
     }
 
     [Fact]
-    public void The_client_Chinese_tables_word_the_crafter_in_Chinese()
+    public void The_embedded_tables_bring_the_uniques_soul_cores_and_anointments()
     {
-        // The embedded table (Data\crafter-zh.json.gz) is the client's own Chinese: bases by Id, modifiers by mod Id.
-        var zh = CrafterZh.Current;
-        Assert.True(zh.Bases > 1000, "the client's Chinese tables are not embedded");
-        Assert.Equal("锻铁戒指", zh.Base("Metadata/Items/Rings/Ring1", "Iron Ring"));
-        Assert.Equal("野蛮之", zh.Mod("Strength1", "of the Brute"));
-        Assert.Equal("NoSuchRing", zh.Base("Metadata/Items/Rings/NoSuchRing", "NoSuchRing")); // a base the tables lack stays English
+        // The Gateway prints bases and modifiers; uniques, Soul Cores, anointments and the give list are the editor's own
+        // table (crafter-ext-full.jsonl), embedded so a launcher handed out on its own still has them.
+        var catalog = CrafterCatalog.Parse(Lines).WithExtension(CrafterCatalog.EmbeddedResourceLines("crafter-ext-full.jsonl"));
+        Assert.NotEmpty(catalog.Gems);
+        Assert.Contains(catalog.Gems, gem => gem.Support);
+        Assert.NotEmpty(catalog.Uniques);
+        Assert.NotEmpty(catalog.Anoints);
 
-        var catalog = CrafterCatalog.Parse(Lines, zh);
-        var ring = Assert.Single(catalog.Bases);
-        Assert.Equal("锻铁戒指", ring.ShowName);
-        Assert.Equal("Iron Ring", ring.Name); // the Gateway's English stays for search and for what is sent back
+        var display = CrafterLanguage.Parse(catalog, CrafterCatalog.EmbeddedResourceLines("crafter.zh-CN.jsonl"));
+        Assert.True(display.HasDescriptions);
+        Assert.Contains(catalog.Bases, item => display.BaseName(item) != item.Name);
+    }
 
-        // The client words "base_maximum_life" once per value band; one line carries the words, the English variant its
-        // condition, so the range and the rolled value both read in Chinese.
-        var life = catalog.Mods["IncreasedLife7"];
-        Assert.Equal(["+105 最大生命"], catalog.Lines(life, [105]));
-        Assert.Contains("最大生命", catalog.Lines(life).Single());
+    [Fact]
+    public void A_Chinese_table_words_modifiers_and_falls_back_for_what_it_lacks()
+    {
+        var catalog = CrafterCatalog.Parse(Lines);
+        var display = CrafterLanguage.Parse(catalog, """
+            {"type":"modname","id":"IncreasedLife7","name":"健壮的"}
+            """.Split('\n'));
 
-        // A block whose lines do not line up with the English variants keeps the English instead of guessing.
-        Assert.Equal(["(10-20)% reduced maximum Mana", "Regenerate (1-1.5) Mana per second"],
-            catalog.Lines(catalog.Mods["ReducedMana1"]));
-
-        // The English catalog is unchanged when no table is passed (what the tests above read).
-        Assert.Equal("Iron Ring", Assert.Single(CrafterCatalog.Parse(Lines).Bases).ShowName);
+        // "modname" is the item catalogue's own wording of a modifier, as the Chinese client prints it.
+        Assert.Equal("健壮的", display.ModName(catalog.Mods["IncreasedLife7"]));
+        // A modifier the table does not name keeps the Gateway's English.
+        Assert.Equal("Robust", display.ModName(catalog.Mods["IncreasedLife6"]));
+        Assert.Equal(["+105 to maximum Life"], display.Lines(catalog.Mods["IncreasedLife7"], [105]));
     }
 }
