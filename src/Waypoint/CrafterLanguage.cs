@@ -57,6 +57,12 @@ sealed class CrafterLanguage(CrafterCatalog catalog)
                     _ = value.GetProperty("name").GetString();
                     count++;
                     break;
+                case "modname":
+                    // The item catalogue's own wording of a modifier (the Chinese client prints it this way).
+                    _ = value.GetProperty("id").GetString();
+                    _ = value.GetProperty("name").GetString();
+                    count++;
+                    break;
                 default:
                     throw new InvalidDataException(L.Text("This file is not a Waypoint item translation catalog."));
             }
@@ -122,6 +128,12 @@ sealed class CrafterLanguage(CrafterCatalog catalog)
                 case "class" or "base" or "mod" or "theme":
                     if (value.GetProperty("id").GetString() is { Length: > 0 } id && value.GetProperty("name").GetString() is { Length: > 0 } name)
                         language._names.TryAdd((kind, id), name);
+                    break;
+                case "modname":
+                    // The item catalogue's own wording of a modifier (the Chinese client prints it this way); later rows
+                    // win, so an imported catalog overrides the bundled one.
+                    if (value.GetProperty("id").GetString() is { Length: > 0 } modId && value.GetProperty("name").GetString() is { Length: > 0 } modName)
+                        language._names[("mod", modId)] = modName;
                     break;
             }
         }
