@@ -15,9 +15,13 @@ namespace Waypoint;
 public partial class InstallTab : UserControl
 {
     Shared _shared = null!;
-    bool _working, _checking, _stopping, _failed, _needsSetup, _withClient = true;
-    string? _stage;
+    /// <summary>The one run of LocalExile.exe: shared with the Control section, which shows the same steps below its table.</summary>
+    InstallRunner _runner = null!;
+    bool _working, _checking, _stopping, _failed, _needsSetup;
+    /// <summary>Counts for the bar under the Play button: a client copy of its own, or a run that reports them.</summary>
     long? _current, _total;
+    /// <summary>The step that goes now, the runner's: a Stop may not cut some of them short.</summary>
+    string? _stage => _runner.Stage;
     /// <summary>The words shown, as functions, so that a language change says them again.</summary>
     Func<string>? _headline, _note;
     /// <summary>While the game client is copied into this release (<see cref="OwnCopyAsync"/>): Stop ends the copy.</summary>
@@ -55,12 +59,6 @@ public partial class InstallTab : UserControl
         (_linked, _clientVersion, _noClient, _keptOnly, _offer, _linkedTo) = read;
         Show();
     }
-    readonly ObservableCollection<StepRow> _steps = [];
-    readonly StringBuilder _log = new();
-    /// <summary>The step that runs now.</summary>
-    StepRow? _row;
-    readonly Stopwatch _clock = new();
-
     /// <summary>The window runs the setup guide.</summary>
     internal event Action? SetupRequested;
     /// <summary>The player has only an older client: the window sets up the last LocalExile made for it, in a new folder.</summary>
@@ -84,9 +82,17 @@ public partial class InstallTab : UserControl
     bool AnythingRunning => _shared.Monitor.Latest.Any(s => s.Running);
     static string Folder => Environment.CurrentDirectory;
 
-    internal void Attach(Shared shared)
+    internal void Attach(Shared shared, InstallRunner runner)
     {
         _shared = shared;
+        _runner = runner;
+        Panel.Attach(runner.Activity);
+        // Its steps and its words: the headline and the buttons follow the run the Control section may have started.
+        runner.Changed += () =>
+        {
+            if (Dispatcher.CheckAccess()) Show();
+            else Dispatcher.BeginInvoke(new Action(Show));
+        };
         if (!Repo.IsInstall) return;
         _ = LookForOlderAsync();
         // A move to a client of its own that was cut short as the copy took the link's place is finished first: until then the
@@ -96,7 +102,6 @@ public partial class InstallTab : UserControl
         _ = LookForOwnFolderAsync();
         Offer.Attach(shared.Settings);
         Profile.Attach(shared);
-        StepList.ItemsSource = _steps;
         shared.Monitor.Sampled += _ => Dispatcher.BeginInvoke(Show);
         shared.LiveRunning += _ => Dispatcher.BeginInvoke(Show);
         L.Current.PropertyChanged += (_, _) => Show();
@@ -107,7 +112,8 @@ public partial class InstallTab : UserControl
     /// section: nothing of it is attached, so there is nothing to show.</summary>
     internal void InstallChanged(Func<string>? note = null)
     {
-        if (!Repo.IsInstall) return;
+        // A servers-only window never attaches this page: nothing here has a folder or a client to read.
+        if (_runner is null || !Repo.IsInstall) return;
         _ = LookForOlderAsync();
         _ = LookForOwnFolderAsync();
         _needsSetup = false;
@@ -160,7 +166,6 @@ public partial class InstallTab : UserControl
         StopLink.Visibility = !_stopping && !LocalExileReleases.MustFinish(_stage) && (_working || AnythingRunning || _copyStop is not null) ? Visibility.Visible : Visibility.Collapsed;
         StopLink.Content = _copyStop is not null ? L.Text("Stop the copy") : L.Text("Stop playing");
         OwnCopyLink.Visibility = _linked is not null && _note is null && !busy && !AnythingRunning ? Visibility.Visible : Visibility.Collapsed;
-        Elapsed.Text = _working ? L.Text("Running for {0}", _clock.Elapsed.ToString(@"m\:ss")) : "";
         VersionText.Text = string.Join(" · ", new[] { LocalExileReleases.Installed(Folder) is { } version ? L.Text("LocalExile {0}", version) : null, FolderList.ClientText(_clientVersion) }.OfType<string>());
         Offer.Show(!busy && !AnythingRunning && !needsSetup);
         string? from = _bringLater ? null : Editions.BringFrom(_shared.Settings);
@@ -239,8 +244,13 @@ public partial class InstallTab : UserControl
 
     internal Task PlayAsync() => RunAsync(["run", "--no-update-check"], true);
 
-    /// <summary>The Control section's Start servers. One LocalExile.exe holds an install, so the game cannot join them later.</summary>
-    internal Task StartServersAsync() => RunAsync(["run", "--no-client", "--no-update-check"], false);
+    /// <summary>The Control section's Start servers. One LocalExile.exe holds an install, so the game cannot join them later.
+    /// A start gets the copy of the saves RunAsync does not make, as Play does.</summary>
+    internal async Task StartServersAsync()
+    {
+        if (!await BackUp()) return;
+        await RunAsync(["run", "--no-client", "--no-update-check"], false);
+    }
 
     /// <summary>The game client's versions (<see cref="ClientVersionsWindow"/>). What it changed is read again here.</summary>
     void ClientClicked(object sender, RoutedEventArgs e) => OpenClientVersions();
@@ -317,86 +327,57 @@ public partial class InstallTab : UserControl
             try { ClientUpdate.AfterNewClient(Folder, client[1]); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { _shared.Logs.Write($"after the new client: {e.Message}", Severity.Warning); }
         }
-        await RunToolAsync(arguments, withClient, () => withClient ? L.Text("Starting the game") : L.Text("Starting the servers"));
+        // The client's own preflight (LECE) belongs to this page: the servers alone never look at a client.
+        IReadOnlyDictionary<string, string?>? launchEnv = null;
+        if (withClient)
+        {
+            NativeModsLaunchPlan? plan = null;
+            bool prepared = await _shared.RunExclusiveAsync(L.Text("LECE"), async () =>
+            {
+                plan = await NativeModsLaunch.PrepareAsync(Folder, _shared.Settings, isReleaseInstall: true, line =>
+                {
+                    _shared.Logs.Write(line);
+                    Dispatcher.BeginInvoke(() => Write(line));
+                });
+            });
+            if (!prepared || plan is not { Ok: true })
+            {
+                string failure = !prepared
+                    ? L.Text("Something else is using LocalExile. Try again when it is done.")
+                    : plan?.Error ?? L.Text("LECE preflight check failed.");
+                _shared.Logs.Write($"LECE preflight failed: {failure}", Severity.Error);
+                _failed = true;
+                _note = () => failure;
+                Show();
+                return;
+            }
+            launchEnv = plan.Environment;
+            _shared.NoteNativeModsWarning(plan.Warning);
+            if (plan.Warning is { } warning) Write(warning);
+        }
+        await RunToolAsync(arguments, withClient, () => withClient ? L.Text("Starting the game") : L.Text("Starting the servers"), launchEnv);
     }
 
-    /// <summary>One run of LocalExile.exe, with its steps on this page; what it answered, or null when it could not run.</summary>
-    async Task<LocalExileResult?> RunToolAsync(string[] arguments, bool withClient, Func<string> headline)
+    /// <summary>One run of LocalExile.exe, its steps on the panel; what it answered, or null when it could not run.</summary>
+    async Task<LocalExileResult?> RunToolAsync(string[] arguments, bool withClient, Func<string> headline,
+        IReadOnlyDictionary<string, string?>? environment = null)
     {
         _working = true;
         _failed = false;
         _clientRefused = false;
         _stopping = false;
         _note = null;
-        _withClient = withClient;
         _headline = headline;
-        _steps.Clear();
-        _row = null;
-        _log.Clear();
-        Log.Clear();
-        DetailsExpander.IsExpanded = false;
-        Activity.Visibility = Visibility.Visible;
-        _clock.Restart();
         Show();
-        var ready = new TaskCompletionSource();
-        LocalExileResult? result = null;
-        string? failure = null;
-        try
-        {
-            IReadOnlyDictionary<string, string?>? launchEnv = null;
-            if (withClient)
-            {
-                NativeModsLaunchPlan? plan = null;
-                bool prepared = await _shared.RunExclusiveAsync(L.Text("LECE"), async () =>
-                {
-                    plan = await NativeModsLaunch.PrepareAsync(Folder, _shared.Settings, isReleaseInstall: true, line =>
-                    {
-                        _shared.Logs.Write(line);
-                        Dispatcher.BeginInvoke(() => Write(line));
-                    });
-                });
-                if (!prepared || plan is not { Ok: true })
-                {
-                    failure = !prepared
-                        ? L.Text("Something else is using LocalExile. Try again when it is done.")
-                        : plan?.Error ?? L.Text("LECE preflight check failed.");
-                    _shared.Logs.Write($"LECE preflight failed: {failure}", Severity.Error);
-                    _working = false;
-                    _clock.Stop();
-                    _stage = null;
-                    _current = _total = null;
-                    _headline = null;
-                    Finished(null, failure);
-                    Show();
-                    return null;
-                }
-                launchEnv = plan.Environment;
-                _shared.NoteNativeModsWarning(plan.Warning);
-                if (plan.Warning is { } warning) Write(warning);
-            }
-            // Queued: the events come from the tool's threads.
-            var run = LocalExileTool.RunAsync(Folder, arguments, item => Dispatcher.BeginInvoke(() => Event(item, ready)), line => Dispatcher.BeginInvoke(() =>
-            {
-                _shared.Logs.Write($"LocalExile: {line}");
-                Write(line);
-            }), environment: launchEnv);
-            await _shared.RunExclusiveAsync("LocalExile.exe", () => Task.WhenAny(ready.Task, run));
-            result = await run;
-        }
-        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException)
-        {
-            failure = ex.Message;
-            _shared.Logs.Write($"LocalExile.exe could not run: {ex.Message}", Severity.Error);
-        }
+        LocalExileResult? result = await _runner.RunAsync(Folder, arguments, withClient, headline, environment);
         _working = false;
-        _clock.Stop();
-        _stage = null;
-        _current = _total = null;
+        _stopping = _runner.Stopping;
         _headline = null;
-        Finished(result, failure);
+        Finished(result, _runner.Failure);
         Show();
-        return failure is null ? result : null;
+        return result;
     }
+
     /// <summary>A run with a client of another build than this release needs would fail at the login (<see cref="ClientUpdate"/>).
     /// A player with a client of the current build is moved to it without a question: this release is updated to the newest
     /// (saves copied first), an older client is taken out, and LocalExile.exe is given the found one; the arguments to add, or
@@ -553,71 +534,22 @@ public partial class InstallTab : UserControl
             L.Text("The saves could not be backed up. Automatic backups can be turned off on the Backups section."), L.Text("Start anyway"), cancelByDefault: true);
     }
 
-    void Event(LocalExileEvent item, TaskCompletionSource ready)
-    {
-        if (item.Message is { } message)
-        {
-            _shared.Logs.Write($"LocalExile: {message}", item.Name == "error" ? Severity.Error : item.Name == "warning" ? Severity.Warning : null);
-            Write(item.Name is "warning" or "error" ? $"{item.Name}: {message}" : message);
-        }
-        switch (item.Name)
-        {
-            case "step" or "progress":
-                _stage = item.Id;
-                string name = LocalExileReleases.Stage(item.Id, item.Message ?? L.Text("Starting the game"));
-                if (_row?.Name != name)
-                {
-                    _row?.Show(SetupState.Done, "");
-                    _steps.Add(_row = new StepRow(name));
-                    StepScroll.ScrollToEnd();
-                    _current = _total = null;
-                }
-                // "Still working" reports count nothing: the last count stays on the bar.
-                if (item.Total is not null)
-                {
-                    _current = item.Current;
-                    _total = item.Total;
-                }
-                _row!.Show(SetupState.Running, item.Message ?? "");
-                _headline = () => LocalExileReleases.Stage(item.Id, item.Message ?? L.Text("Starting the game"));
-                _note = null;
-                break;
-            case "ready":
-                _stage = null;
-                _current = _total = null;
-                _headline = null;
-                _row?.Show(SetupState.Done, "");
-                _row = null;
-                var running = new StepRow(_withClient ? L.Text("The game is running") : L.Text("The servers are running"));
-                running.Show(SetupState.Done, "");
-                _steps.Add(running);
-                StepScroll.ScrollToEnd();
-                _note = _withClient ? () => L.Text("Log in with your LocalExile account: its name goes in the Email field. Closing the game stops the servers.") : null;
-                ready.TrySetResult();
-                break;
-        }
-        Show();
-    }
-
+    /// <summary>The run's outcome as this page says it: setup first, or why it did not start.</summary>
     void Finished(LocalExileResult? result, string? failure)
     {
         if (_stopping || result is { Code: 0 })
         {
-            _row?.Show(_stopping ? SetupState.Stopped : SetupState.Done, "");
             _note = null;
             return;
         }
         if (result?.NeededOption is not null || result?.Code == LocalExileResult.NeedsInput)
         {
             _needsSetup = true;
-            _row?.Show(SetupState.Stopped, "");
             _note = () => L.Text("LocalExile needs a little more from you. Finish setup to give it.");
             return;
         }
         _failed = true;
-        DetailsExpander.IsExpanded = true;
         string? reason = failure ?? result?.Error?.Split('\n')[0];
-        _row?.Show(SetupState.Failed, reason ?? "");
         _clientRefused = ClientExtractionFailure.IsBuildRefusal(failure ?? result?.Error);
         _note = ClientExtractionFailure.IsHncFailure(failure ?? result?.Error)
             ? () => ClientExtractionFailure.RecoveryHint
@@ -625,13 +557,8 @@ public partial class InstallTab : UserControl
             : () => L.Text("The game didn't start.") + (reason is null ? "" : "\n" + reason);
     }
 
-    void Write(string line)
-    {
-        _log.AppendLine($"{DateTime.Now:HH:mm:ss}  {line.TrimEnd()}");
-        if (_log.Length > 100_000) _log.Remove(0, _log.Length - 80_000);
-        Log.Text = _log.ToString();
-        Log.ScrollToEnd();
-    }
+    /// <summary>A line of the run's output: the panel keeps them all, this page only writes them.</summary>
+    void Write(string line) => _runner.Activity.Append(line);
 
     async void StopClicked(object sender, RoutedEventArgs e)
     {
@@ -642,6 +569,7 @@ public partial class InstallTab : UserControl
         }
         if (_stopping) return;
         _stopping = true;
+        _runner.Stopping = true;
         _note = null;
         _headline = () => L.Text("Stopping");
         Show();

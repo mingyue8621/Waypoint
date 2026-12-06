@@ -126,6 +126,45 @@ public partial class ControlTab : UserControl
 
     public ControlTab() => InitializeComponent();
 
+    /// <summary>The one run of LocalExile.exe, the install page's too: a servers-only window starts through it and shows its
+    /// steps under the table, so no client page is opened to say what the servers are doing.</summary>
+    InstallRunner? _installRunner;
+
+    /// <summary>The panel under the table shows that run: one model, a view on each page.</summary>
+    internal void AttachActivity(InstallRunner runner)
+    {
+        _installRunner = runner;
+        ServerActivity.Attach(runner.Activity);
+    }
+
+    /// <summary>The servers alone, on a release install: LocalExile.exe's own run, its steps under the table. No client is
+    /// looked for and no client's saves are copied: this window starts servers, the game is the login launcher's job.</summary>
+    internal async Task StartInstallAsync()
+    {
+        if (_installRunner is not { Working: false }) return;
+        // InstallRunner leaves what comes before a run to the page that asks for it. This page asks for a server start,
+        // so the copy of the saves that Run()'s BackUp() makes for a checkout has to be made here for a release.
+        if (!await BackUpForInstall()) return;
+        if (_installRunner is not { Working: false }) return;
+        await _installRunner.RunAsync(Environment.CurrentDirectory, ["run", "--no-client", "--no-update-check"], false,
+            () => L.Text("Starting the servers"));
+    }
+
+    /// <summary>A release install has no git checkout, so the commit in release.json is what a backup is tied to — the
+    /// same stamp the install page uses, so moving between the two windows does not copy the saves twice. Without a
+    /// backup the start goes on only when the player says so, as Run()'s BackUp() does.</summary>
+    async Task<bool> BackUpForInstall()
+    {
+        string folder = Environment.CurrentDirectory;
+        if (!_shared.Settings.AutomaticBackups || !LocalExileReleases.HasSaves(folder)) return true;
+        string commit = LocalExileReleases.InstalledCommit(folder) ?? "";
+        if (commit.Length > 0 && string.Equals(commit, _shared.Settings.LastBackupCommit, StringComparison.OrdinalIgnoreCase)) return true;
+        var result = await _shared.Workspace.OperateAsync("Backup", L.Text("Back up now"), quiet: true);
+        if (result is { Ok: true } && commit.Length > 0) { _shared.Settings.LastBackupCommit = commit; _shared.Settings.Save(); }
+        return result is { Ok: true } || Dialog.Ask(Window.GetWindow(this), DialogKind.Warning, L.Text("Start without a backup?"),
+            L.Text("The saves could not be backed up. Automatic backups can be turned off on the Backups section."), L.Text("Start anyway"), cancelByDefault: true);
+    }
+
     internal void Attach(Shared shared)
     {
         _shared = shared;

@@ -1,0 +1,41 @@
+<UserControl x:Class="Waypoint.ActivityView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:md="http://materialdesigninxaml.net/winfx/xaml/themes"
+             xmlns:l="clr-namespace:Waypoint">
+    <!-- What a run of LocalExile.exe is doing: its steps as on the setup guide, and its output on demand. The same control
+         sits on the install page and under the Control section's table, both on one ActivityModel. -->
+    <Border x:Name="Surface" Visibility="Collapsed" Padding="14,10" CornerRadius="6" BorderThickness="1"
+            Background="{DynamicResource Shell.Panel}" BorderBrush="{DynamicResource Shell.Border}">
+        <DockPanel>
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                <Button x:Name="HideButton" DockPanel.Dock="Right" Style="{StaticResource Shell.IconButton}" Width="24" Height="24" Margin="8,0,0,0"
+                        Click="HideClicked" ToolTip="{l:Loc 'Hide'}">
+                    <md:PackIcon Kind="Close" Width="13" Height="13" />
+                </Button>
+                <TextBlock x:Name="Elapsed" DockPanel.Dock="Right" Style="{StaticResource Shell.Secondary}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                <TextBlock Text="{l:Loc 'What is happening'}" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </DockPanel>
+            <Expander x:Name="Details" DockPanel.Dock="Bottom" Header="{l:Loc 'Details'}" IsExpanded="False" Margin="0,6,0,0">
+                <TextBox x:Name="LogBox" Height="130" IsReadOnly="True" FontFamily="{StaticResource Mono}" FontSize="11.5"
+                         TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                         md:TextFieldAssist.DecorationVisibility="Hidden" BorderThickness="0" Background="Transparent" />
+            </Expander>
+            <ScrollViewer x:Name="StepScroll" MaxHeight="170" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl x:Name="StepList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel Margin="0,0,0,7">
+                                <md:PackIcon DockPanel.Dock="Left" Kind="{Binding Icon}" Foreground="{Binding Brush}" Width="18" Height="18" Margin="0,1,10,0" />
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" Visibility="{Binding DetailShown}" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </DockPanel>
+    </Border>
+</UserControl>

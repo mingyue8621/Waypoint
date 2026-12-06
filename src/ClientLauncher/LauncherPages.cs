@@ -42,7 +42,7 @@ public static class LauncherPages
         if (markdown.Length == 0)
         {
             ContentWindow.Show(owner, "更新日志",
-                "没找到 `更新说明.md`。\n\n把它放在登录器同一个文件夹里（和 `流放之路登录器.exe` 并排），这里就会显示服务端的每一版更新。", "");
+                "没找到 `更新说明.md`。\n\n把它放在登录器同一个文件夹里（和 `流放之路登录器.exe` 并排），这里就会显示每一版更新。", "");
             return;
         }
         ContentWindow.Show(owner, $"更新日志 · 共 {versions} 个版本", markdown, $"读取自 {UpdateNotes.FileName}");
@@ -126,8 +126,8 @@ public static class LauncherPages
         ContentWindow.Show(owner, "社区与目录", body =>
         {
             Lead(body, local
-                ? "这是一个跑在本机的离线服务端：服务端、客户端、存档都在同一台机器上，不删档，随时下线随时接着玩。"
-                : $"这是一个远程服务端：进入游戏后连接 {server}，登录在游戏窗口里完成。");
+                ? "这是跑在本机的离线服务器：游戏与存档都在同一台机器上，不删档，随时下线随时接着玩。"
+                : "这是远程服务器：进入游戏后登录在游戏窗口里完成。");
             Section(body, "登录器旁边的文件");
             Bullet(body, "Game.patched.exe", "游戏本体，点「开始游戏」拉起来的就是它。");
             Bullet(body, UpdateNotes.FileName, "本服的更新说明，就是这个窗口公告栏读取的那份文件。");

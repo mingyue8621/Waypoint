@@ -76,6 +76,8 @@ public partial class MainWindow : Window
         new(Service.Patch, "Patch"), new(Service.Gateway, "Gateway"), new(Service.Auth, "Auth"), new(Service.Client, "Game"),
         new(Service.DevHost, "Dev host", optional: true), new(Service.Recorder, "Walk maps", optional: true),
     ];
+    /// <summary>The one run of LocalExile.exe: the install page's, and the servers-only window's under the Control table.</summary>
+    readonly InstallRunner _installRunner;
     bool _closing, _explicitExit, _deciding;
     bool? _stopOverride;
     /// <summary>Whether the client ran at the last sample; null before the first.</summary>
@@ -88,9 +90,15 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         InitializeWindowFrame();
+        _installRunner = new InstallRunner(_shared);
         Control.Attach(_shared);
-        PlayView.Attach(_shared, Control);
-        InstallView.Attach(_shared);
+        Control.AttachActivity(_installRunner);
+        // 流放之路服务端.exe: the servers and nothing else. Its client pages stay unbuilt, so a start cannot land on one.
+        if (!HostSettings.ServersOnly)
+        {
+            PlayView.Attach(_shared, Control);
+            InstallView.Attach(_shared, _installRunner);
+        }
         ReleasesView.Attach(_shared);
         Setup.Attach(_shared);
         Versions.Attach(_shared);
@@ -108,7 +116,8 @@ public partial class MainWindow : Window
         ToolsView.Attach(_shared);
         SettingsView.Attach(_shared);
         Folders.Attach(_shared);
-        Lights.ItemsSource = _lights;
+        // No game lamp on the servers-only window: nothing it does has a client in it.
+        Lights.ItemsSource = HostSettings.ServersOnly ? _lights.Where(l => l.Service != Service.Client).ToArray() : _lights;
 
         _tray.ShowRequested += ShowFromTray;
         _tray.StopAllRequested += async () => await _shared.StopAllAsync(_ => { });
@@ -205,6 +214,12 @@ public partial class MainWindow : Window
         };
         Control.InstallServersRequested += () =>
         {
+            // The servers-only window stays where the button is: the run's steps show under the table, no client page opens.
+            if (HostSettings.ServersOnly)
+            {
+                _ = Control.StartInstallAsync();
+                return;
+            }
             ShowSection(InstallView);
             _ = InstallView.StartServersAsync();
         };
@@ -214,7 +229,7 @@ public partial class MainWindow : Window
             // 流放之路服务端.exe starts the servers and never the game (HostSettings.ServersOnly): a release install runs
             // LocalExile.exe with --no-client, a checkout live.ps1 -NoClient.
             if (!HostSettings.ServersOnly) { _ = Control.PlayAsync(); return; }
-            if (Repo.IsInstall) _ = InstallView.StartServersAsync();
+            if (Repo.IsInstall) _ = Control.StartInstallAsync();
             else _ = Control.StartServersOnlyAsync();
         };
         Control.ShowLogRequested += source =>
@@ -339,6 +354,8 @@ public partial class MainWindow : Window
     /// <summary>A link can lead to a section Simple mode's list does not have: it then shows without being selected.</summary>
     void ShowSection(FrameworkElement view)
     {
+        // The servers-only window has no client page: a link that asks for one stays where it is.
+        if (HostSettings.ServersOnly && view is PlayTab or InstallTab) return;
         var section = _sections.First(s => s.View == view);
         if (Sections.Items.Contains(section)) Sections.SelectedItem = section;
         else
@@ -352,6 +369,8 @@ public partial class MainWindow : Window
     /// Control's, the one that comes before its Play; a release's is its Play page's.</summary>
     void OpenGameClient()
     {
+        // The servers-only window has no game client to show or to move.
+        if (HostSettings.ServersOnly) return;
         if (Repo.IsInstall)
         {
             InstallView.OpenClientVersions();
@@ -429,7 +448,10 @@ public partial class MainWindow : Window
         bool game = samples.Any(s => s.Service == Service.Client && s.Running);
         StatusText.Text = up == servers ? L.Text("Servers running") : up == 0 ? L.Text("Servers stopped") : L.Text("{0} of {1} servers up", up, servers);
         string busy = _operation.Length > 0 ? L.Text(_operation) : _shared.BusyWith;
-        StatusDetail.Text = "  ·  " + L.Text(game ? "game running" : "game not running") + (_live ? "  ·  " + L.Text("{0} is running …", busy) : "");
+        // The servers-only window has no game in it: its line says what the servers do, and nothing of a client.
+        string detail = HostSettings.ServersOnly ? "" : "  ·  " + L.Text(game ? "game running" : "game not running");
+        if (_live) detail += "  ·  " + L.Text("{0} is running …", busy);
+        StatusDetail.Text = detail;
     }
 
     /// <summary>An adapter operation failed: what, why, and its log.</summary>
@@ -631,6 +653,8 @@ public partial class MainWindow : Window
     /// runs stays open.</summary>
     void ClientSeen(bool running)
     {
+        // The servers-only window does not follow the game: no hiding to the tray, no notice when it starts or ends.
+        if (HostSettings.ServersOnly) return;
         bool started = running && _clientRunning == false;
         _clientRunning = running;
         if (started && _shared.Settings.TrayWhileGameRuns && IsVisible && !_closing)

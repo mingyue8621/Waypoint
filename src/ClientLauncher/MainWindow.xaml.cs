@@ -49,9 +49,6 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        // A build from source carries no version; only a release's number is worth the caption.
-        string version = typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "";
-        VersionText.Text = version is "0.0.0" ? "" : version;
         _entry = FindEntry();
         _server = ServerTarget.Load(_entry is { } found ? PatchPort(Path.GetDirectoryName(found)!) : DefaultPatchPort());
         _poll.Tick += (_, _) => Poll();
@@ -80,7 +77,7 @@ public partial class MainWindow : Window
         ServerDot.ToolTip = up ? "服务器运行中" : "服务器未启动";
         // 服务端没开就把「开始游戏」灰掉：点了也进不去，玩家只会以为卡住。远程副本不探测，恒为可点。
         PlayButton.IsEnabled = up && !_busy;
-        PlayButton.ToolTip = up ? null : "服务器还没有启动：先在「流放之路服务端.exe」里启动服务器。";
+        PlayButton.ToolTip = up ? null : "服务器暂时没有开启，请稍后再试。";
     }
 
     /// <summary>
@@ -89,11 +86,12 @@ public partial class MainWindow : Window
     /// </summary>
     void LoadArtwork()
     {
-        if (FromArt("hero") is { } hero) HeroImage.Source = hero;
-        if (FromArt("banner") is { } banner) BannerImage.Source = banner;
+        if (ArtImage("hero") is { } hero) HeroImage.Source = hero;
+        if (ArtImage("banner") is { } banner) BannerImage.Source = banner;
     }
 
-    System.Windows.Media.ImageSource? FromArt(string name)
+    /// <summary><c>Art\&lt;name&gt;.png|.jpg|.jpeg</c> beside this executable (or in a folder above it); null when none reads.</summary>
+    System.Windows.Media.ImageSource? ArtImage(string name)
     {
         foreach (string dir in Candidates())
             foreach (string extension in new[] { ".png", ".jpg", ".jpeg" })
@@ -259,7 +257,20 @@ public partial class MainWindow : Window
         _notes = UpdateNotes.Load(_notesPath);
         _mods = InstallFacts.Mods(Candidates());
         _modules = InstallFacts.Modules(Candidates());
+        ShowVersion();
         FillNews();
+    }
+
+    /// <summary>
+    /// 左上角的版本号：发布版用程序集版本；自己编的（0.0.0）就退回 <c>更新说明.md</c> 里最新的一版，
+    /// 玩家报问题时照着念的就是这一串，不必再翻文件夹。
+    /// </summary>
+    void ShowVersion()
+    {
+        string version = typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "";
+        if (version is "" or "0.0.0") version = _notes.Count > 0 ? _notes[0].Version : "";
+        VersionText.Text = version.Length == 0 ? "" : $"v{version}";
+        VersionChip.Visibility = VersionText.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     /// <summary>The newest five versions of the change log as rows; a row opens that version.</summary>
@@ -273,21 +284,59 @@ public partial class MainWindow : Window
         {
             var note = recent[i];
             int position = i + 1;
-            var row = new DockPanel { Height = 26 };
-            var date = new TextBlock { Text = note.Day, Style = (Style)FindResource("NewsDate") };
-            DockPanel.SetDock(date, Dock.Right);
-            row.Children.Add(date);
+            var row = new Grid { Height = 24 };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            // 行首：这个版本有配图（Art\news-<版本>.png）就放缩略图，没有就用版本号小牌，两种都不会空着。
+            var lead = Lead(note.Version);
+            Grid.SetColumn(lead, 0);
+            row.Children.Add(lead);
             var title = new TextBlock
             {
                 Text = note.Summary.Length > 0 ? note.Summary : note.Heading,
                 Style = (Style)FindResource("NewsTitle"),
                 ToolTip = $"{note.Heading}\n{note.Summary}",
             };
+            Grid.SetColumn(title, 1);
             row.Children.Add(title);
+            var date = new TextBlock { Text = note.Day, Style = (Style)FindResource("NewsDate") };
+            Grid.SetColumn(date, 2);
+            row.Children.Add(date);
             var button = new Button { Style = (Style)FindResource("NewsRow"), Content = row };
             button.Click += (_, _) => LauncherPages.Version(this, note, position, _notes.Count);
             NewsList.Children.Add(button);
         }
+    }
+
+    /// <summary>一条公告的行首：该版本在 <c>Art</c> 里有配图就用图，否则用版本号小牌。</summary>
+    FrameworkElement Lead(string version)
+    {
+        string safe = string.Concat(version.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c)).Trim();
+        if (ArtImage("news-" + safe) is { } art)
+            return new Border
+            {
+                Width = 44,
+                Height = 24,
+                CornerRadius = new CornerRadius(3),
+                Margin = new Thickness(0, 0, 10, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                ClipToBounds = true,
+                Child = new Image { Source = art, Stretch = Stretch.UniformToFill },
+            };
+        return new Border
+        {
+            Style = (Style)FindResource("NewsChip"),
+            MinWidth = 56,
+            Child = new TextBlock
+            {
+                Text = version,
+                Foreground = (Brush)FindResource("Accent"),
+                FontFamily = new FontFamily("Consolas, Microsoft YaHei UI"),
+                FontSize = 10,
+                HorizontalAlignment = HorizontalAlignment.Center,
+            },
+        };
     }
 
     void SeasonClicked(object sender, RoutedEventArgs e) => LauncherPages.Season(this, _mods);
@@ -295,8 +344,6 @@ public partial class MainWindow : Window
     void CommunityClicked(object sender, RoutedEventArgs e) => LauncherPages.Community(this, _server.Host, _server.IsLocal);
 
     void ChangeLogClicked(object sender, RoutedEventArgs e) => LauncherPages.ChangeLog(this, _notesPath, _notes.Count);
-
-    void ToolsClicked(object sender, RoutedEventArgs e) => LauncherPages.Tools(this);
 
     /// <summary>A banner tab: it lights up while its page is open, then the row goes back to 赛季特色.</summary>
     void BannerTabClicked(object sender, RoutedEventArgs e)
@@ -349,7 +396,7 @@ public partial class MainWindow : Window
         string? client = FindClient();
         if (client is null)
         {
-            Tell($"没找到 {ClientExe}：把登录器放进客户端文件夹（和 {ClientExe} 同级），或者放进服务端文件夹（客户端在 {ClientFolder}\\ 里）。", bad: true);
+            Tell($"没找到游戏本体：请把登录器放在游戏目录里（和 {ClientExe} 并排），再点开始游戏。", bad: true);
             return;
         }
         string clientFolder = Path.GetDirectoryName(client)!;
@@ -385,8 +432,7 @@ public partial class MainWindow : Window
                 int patch = install is null ? _server.PatchPort : PatchPort(install);
                 if (!Listening(patch))
                 {
-                    Tell("补丁服务没有在运行：这样启动客户端，它会去连官方服务器并显示官方更新。" +
-                        "请先在服务端启动器里把 Patch 启动起来。", bad: true);
+                    Tell("服务器还没有准备好，请稍后再试。", bad: true);
                     return;
                 }
                 if (await AccountApi.CountAsync(_server) is 0)
@@ -442,7 +488,7 @@ public partial class MainWindow : Window
             ComeBack();
             return;
         }
-        if (Listening(6112)) Tell("服务端已就绪，正在启动客户端…", bad: false);
+        if (Listening(6112)) Tell("服务器已就绪，正在启动客户端…", bad: false);
     }
 
     /// <summary>Starts watching a launch that was just made: the poll runs until the client appears and then ends.</summary>

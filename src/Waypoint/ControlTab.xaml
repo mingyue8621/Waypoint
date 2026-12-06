@@ -116,6 +116,9 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
+                <!-- What starting the servers is doing, where Start servers was pressed: the same steps the install page
+                     shows, on the run both pages share. Collapsed until a run, and hideable with its ×. -->
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <Grid Height="34" Margin="10,0">
                 <Grid.ColumnDefinitions>
@@ -190,6 +193,7 @@
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
+            <l:ActivityView x:Name="ServerActivity" Grid.Row="2" Margin="10,10,10,0" MaxHeight="240" />
         </Grid>
     </DockPanel>
 </UserControl>

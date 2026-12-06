@@ -66,33 +66,6 @@
                     Content="{l:Loc 'Run setup guide…'}" Click="RunSetupClicked" ToolTipService.ShowOnDisabled="True"
                     ToolTip="{l:Loc 'Recheck requirements and refresh this setup, including client preparation. Close the game and stop servers first.'}" />
         </StackPanel>
-        <Border x:Name="Activity" Grid.Row="1" Visibility="Collapsed" Margin="24,8,24,16" Padding="14,10" CornerRadius="6" BorderThickness="1"
-                BorderBrush="{DynamicResource Shell.Border}">
-            <DockPanel>
-                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-                    <TextBlock x:Name="Elapsed" DockPanel.Dock="Right" Style="{StaticResource Shell.Secondary}" />
-                    <TextBlock Text="{l:Loc 'What is happening'}" FontWeight="SemiBold" />
-                </DockPanel>
-                <Expander x:Name="DetailsExpander" DockPanel.Dock="Bottom" Header="{l:Loc 'Details'}" IsExpanded="False" Margin="0,6,0,0">
-                    <TextBox x:Name="Log" Height="130" IsReadOnly="True" FontFamily="{StaticResource Mono}" FontSize="11.5" TextWrapping="NoWrap"
-                             VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" />
-                </Expander>
-                <ScrollViewer x:Name="StepScroll" MaxHeight="170" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <ItemsControl x:Name="StepList">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <DockPanel Margin="0,0,0,7">
-                                    <md:PackIcon DockPanel.Dock="Left" Kind="{Binding Icon}" Foreground="{Binding Brush}" Width="18" Height="18" Margin="0,1,10,0" />
-                                    <StackPanel>
-                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                                        <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" Visibility="{Binding DetailShown}" TextTrimming="CharacterEllipsis" />
-                                    </StackPanel>
-                                </DockPanel>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
-            </DockPanel>
-        </Border>
+        <l:ActivityView x:Name="Panel" Grid.Row="1" Margin="24,8,24,16" />
     </Grid>
 </UserControl>
