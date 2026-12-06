@@ -9,6 +9,7 @@ public partial class ToolsTab : UserControl
 {
     Shared _shared = null!;
     ItemCrafterWindow? _crafter;
+    PobImportWindow? _pobImporter;
     MapViewerWindow? _mapViewer;
     LabLayoutWindow? _labLayout;
     LootFilterWindow? _lootFilter;
@@ -25,6 +26,10 @@ public partial class ToolsTab : UserControl
         MapButton.IsEnabled = MapViewerHelper.IsAvailable(Environment.CurrentDirectory);
         MapButton.ToolTip = MapButton.IsEnabled ? null : L.Text("The map viewer needs the game data (data\\game-files.zip and data\\tables) and either a checkout's terrain generator or an install's libraries.");
         ToolTipService.SetShowOnDisabled(MapButton, true);
+        bool pobReady = Waypoint.Pob.PobBuildImporter.IsDataAvailable(Environment.CurrentDirectory, out string? pobMissing);
+        PobButton.IsEnabled = pobReady;
+        PobButton.ToolTip = pobReady ? null : (pobMissing ?? L.Text("Start LocalExile once to extract client.db before importing Path of Building builds."));
+        ToolTipService.SetShowOnDisabled(PobButton, true);
         // The crafter is offered on a release too: its window reads the Gateway's assembly before asking it for the
         // `crafter` mode (CrafterCatalog.HasCrafter), and gives items through the Waypoint Tools mod there.
     }
@@ -79,6 +84,28 @@ public partial class ToolsTab : UserControl
         else _crafter.WindowStartupLocation = WindowStartupLocation.CenterScreen;
         _crafter.Closed += (_, _) => _crafter = null;
         _crafter.Show();
+    }
+
+    /// <summary>The offline Path of Building 3.29 importer window, or the one already open brought forward.</summary>
+    void OpenPobImporter(object sender, RoutedEventArgs e)
+    {
+        if (_pobImporter is { IsLoaded: true })
+        {
+            if (_pobImporter.WindowState == WindowState.Minimized) _pobImporter.WindowState = WindowState.Normal;
+            _pobImporter.ResetForm();
+            _pobImporter.Activate();
+            return;
+        }
+        _pobImporter = new PobImportWindow(_shared);
+        if (Window.GetWindow(this) is { WindowState: WindowState.Normal, IsVisible: true } main)
+        {
+            _pobImporter.WindowStartupLocation = WindowStartupLocation.Manual;
+            _pobImporter.Left = main.Left + (main.ActualWidth - _pobImporter.Width) / 2;
+            _pobImporter.Top = main.Top + (main.ActualHeight - _pobImporter.Height) / 2;
+        }
+        else _pobImporter.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        _pobImporter.Closed += (_, _) => _pobImporter = null;
+        _pobImporter.Show();
     }
 
     /// <summary>The lab layout's window, or the one already open brought forward.</summary>

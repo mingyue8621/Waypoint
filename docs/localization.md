@@ -14,7 +14,10 @@ Windows display language.
 
 The official mod catalog's titles, summaries and settings (including their descriptions, units and choices) use the same
 resources in Browse, My Mods and each mod's page. The same resources cover shipped module names, descriptions and
-settings in Modules and Leagues. The saved setting names and choice values are the ones in the manifest's schema.
+settings in Modules and Leagues. The saved setting names and choice values are the ones in the manifest's schema. Free-text map keys (such as currency item names) display translated when known and round-trip back to their canonical English keys when saved (`L.Source`).
+Catalog updates use the official repository's index and settings declarations together, so newly added mods can be
+translated even when they are absent from the launcher source. LECE status and installation messages also follow the
+selected language, with file paths and details from the underlying patcher preserved.
 
 ## Implementation
 
@@ -103,8 +106,9 @@ python tools/import-crafter-zh-cn.py $export "$localExile/data/schema/schema.min
 ```
 
 If the extracted tables are under `data/simplified chinese`, use those paths for the five Traditional Chinese tables
-above and pass `--table-language 'simplified chinese'`. Reopen the item crafter with **简体中文** selected. Imported
-entries take precedence, followed by built-in translations and the Gateway's English text. Search accepts both languages.
+above and pass `--table-language 'simplified chinese'`. You can also import the generated `.jsonl` file directly from
+the item crafter's **Import translations…** button in the status bar to reload it immediately without reopening the window.
+Imported entries take precedence, followed by built-in translations and the Gateway's English text. Search accepts both languages.
 Crafting, saving and giving an item still use the Gateway's original IDs and numeric rolls. The clipboard importer reads the existing English PoE
 and Path of Building formats.
 

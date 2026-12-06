@@ -567,7 +567,7 @@ sealed class ModBrowser(Shared shared)
             try { if (await ModRepository.ReadmeAsync(_http, item.Source, item.Listing) is { Length: > 0 } text) return text; }
             catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { }
         }
-        foreach (string folder in new[] { installed?.Folder ?? "", installed?.Project is { Length: > 0 } p && shared.Workspace.Latest is { } state ? Path.GetDirectoryName(Path.Combine(state.Root, p)) ?? "" : "" })
+        foreach (string folder in new[] { installed?.Folder ?? "", installed?.Project is { Length: > 0 } p && shared.Workspace.Latest is { } state ? ModCatalog.SourceModRoot(state.Root, p) : "" })
         {
             string file = Path.Combine(folder, "README.md");
             if (folder.Length > 0 && File.Exists(file) && ModCatalog.Physical(file) && new FileInfo(file).Length < 256 * 1024) return await File.ReadAllTextAsync(file);
@@ -1466,7 +1466,8 @@ static class ModsText
             reasons.Add(L.Text("This mod overrides {0} stock game path(s) via overlay.", audit.ReplacedStockPaths.Count));
         if (!nativeModsEnabled)
             reasons.Add(L.Text("LECE is currently off in Settings. You can still install the mod now and enable LECE in Settings later."));
-        string title = audit.RawAccessRequested ? L.Text("Approve RawAccess for {0}?", audit.ModName) : L.Text("Install LECE mod {0}?", audit.ModName);
+        string name = L.Text(audit.ModName);
+        string title = audit.RawAccessRequested ? L.Text("Approve RawAccess for {0}?", name) : L.Text("Install LECE mod {0}?", name);
         return (title, string.Join("\n\n", reasons), audit.ToHumanReadableSummary());
     }
 

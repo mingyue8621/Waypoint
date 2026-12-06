@@ -221,6 +221,7 @@ public partial class SettingsTab : UserControl
         // startup reports can always be changed here.
         PathsGroup.Visibility = S.Developer || !Repo.IsInstall && Editions.Advanced(S) || S.PathsChosen || Settings.PathProblems.Count > 0
             ? Visibility.Visible : Visibility.Collapsed;
+        if (Settings.PathProblems.Count > 0) AdvancedSettingsExpander.IsExpanded = true;
         AddPathRow(PathKind.Data, null, L.Text("Waypoint's data"), S.DataFolder);
         AddPathRow(PathKind.Backups, null, L.Text("Save backups"), S.BackupsFolder);
         AddGameSettingsRow();
@@ -374,7 +375,7 @@ public partial class SettingsTab : UserControl
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException)
         {
-            Dialog.Tell(Window.GetWindow(this), DialogKind.Warning, L.Text("LECE (LocalExile Client Extender)"), ex.Message);
+            Dialog.Tell(Window.GetWindow(this), DialogKind.Warning, L.Text("LECE (LocalExile Client Extender)"), L.Describe(ex.Message));
         }
         finally
         {
@@ -405,7 +406,7 @@ public partial class SettingsTab : UserControl
         }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException or System.Text.Json.JsonException or TaskCanceledException)
         {
-            Dialog.Tell(Window.GetWindow(this), DialogKind.Warning, L.Text("LECE (LocalExile Client Extender)"), ex.Message);
+            Dialog.Tell(Window.GetWindow(this), DialogKind.Warning, L.Text("LECE (LocalExile Client Extender)"), L.Describe(ex.Message));
         }
         finally
         {
@@ -422,7 +423,11 @@ public partial class SettingsTab : UserControl
             Dialog.Tell(Window.GetWindow(this), DialogKind.Info, L.Text("LECE (LocalExile Client Extender)"), blocked);
             return;
         }
-        var pick = new Microsoft.Win32.OpenFileDialog { Title = L.Text("Choose a LECE release archive (.zip)"), Filter = "Zip archives (*.zip)|*.zip" };
+        var pick = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = L.Text("Choose a LECE release archive (.zip)"),
+            Filter = $"{L.Text("ZIP archives")} (*.zip)|*.zip",
+        };
         if (pick.ShowDialog(Window.GetWindow(this)) != true) return;
         await RunLocalNativeModsInstallAsync(pick.FileName, isZip: true);
     }
@@ -455,7 +460,7 @@ public partial class SettingsTab : UserControl
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException)
         {
-            Dialog.Tell(Window.GetWindow(this), DialogKind.Warning, L.Text("LECE (LocalExile Client Extender)"), ex.Message);
+            Dialog.Tell(Window.GetWindow(this), DialogKind.Warning, L.Text("LECE (LocalExile Client Extender)"), L.Describe(ex.Message));
         }
         finally
         {
@@ -498,7 +503,7 @@ public partial class SettingsTab : UserControl
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException)
         {
-            Dialog.Tell(Window.GetWindow(this), DialogKind.Warning, L.Text("LECE (LocalExile Client Extender)"), ex.Message);
+            Dialog.Tell(Window.GetWindow(this), DialogKind.Warning, L.Text("LECE (LocalExile Client Extender)"), L.Describe(ex.Message));
         }
         finally
         {

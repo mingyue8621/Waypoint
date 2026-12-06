@@ -39,18 +39,17 @@ public sealed class L : INotifyPropertyChanged
         string format = Resources.GetString(ResourceKey(source), Current.Culture) ?? source;
         return arguments.Length == 0 ? format : string.Format(Current.Culture, format, arguments);
     }
-    /// <summary>The English source text behind shown text. A mod's own data (an item name in the settings file, a monster
-    /// id) is only shown translated, so what a text box holds has to come back to the data unchanged.</summary>
+    /// <summary>The English source text behind shown text. A mod's own data (an item name in a map setting, a monster id)
+    /// is only shown translated, so what a text box holds comes back to the canonical source when saved.</summary>
     public static string Source(string shown, string source = "")
     {
         if (shown == source) return source;
         if (source.Length > 0 && shown == Text(source)) return source;
+        if (Current.Language == "en") return shown;
         return Shown.TryGetValue(shown, out var original) ? original : shown;
     }
-    /// <summary>Shown text to its English source, every catalog entry with the language shown now. Rebuilt when the language
-    /// changes (<see cref="SetLanguage"/>).</summary>
-    static Dictionary<string, string>? shownCache;
-    static Dictionary<string, string> Shown => shownCache ??= BuildShown();
+    static volatile Dictionary<string, string>? _shownCache;
+    static Dictionary<string, string> Shown => _shownCache ??= BuildShown();
     static Dictionary<string, string> BuildShown()
     {
         var found = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -75,7 +74,15 @@ public sealed class L : INotifyPropertyChanged
         (@"\AMultiple (Patch|Gateway|Auth) processes belong to this checkout\.\z", "Multiple {0} processes belong to this checkout."),
         (@"\APort (\d+) is used by another program \(PID (\d+)\)\. (Patch|Gateway|Auth) needs this port\.\z", "Port {0} is used by another program (PID {1}). {2} needs this port."),
         (@"\APort (\d+) is used by (.+) \(PID (\d+)\)\. (Patch|Gateway|Auth) needs this port\.\z", "Port {0} is used by {1} (PID {2}). {3} needs this port."),
-        (@"\AAnother server or watcher is running \(PID (\d+)\)\. Stop it from its own installation before launching here\.\z", "Another server or watcher is running (PID {0}). Stop it from its own installation before launching here.")
+        (@"\AAnother server or watcher is running \(PID (\d+)\)\. Stop it from its own installation before launching here\.\z", "Another server or watcher is running (PID {0}). Stop it from its own installation before launching here."),
+        (@"\AGame\.patched\.exe import check failed: ([\s\S]+)\z", "Game.patched.exe import check failed: {0}"),
+        (@"\AMissing ([^/]+) in Client/\.\z", "Missing {0} in Client/."),
+        (@"\AMissing managed host bundle in Client/([^/]+)/\.\z", "Missing managed host bundle in Client/{0}/."),
+        (@"\ANative shim DLL not found: '([\s\S]+)'\.\z", "Native shim DLL not found: '{0}'."),
+        (@"\AManaged host bundle directory not found: '([\s\S]+)'\.\z", "Managed host bundle directory not found: '{0}'."),
+        (@"\APE pre-check failed: ([\s\S]+)\z", "PE pre-check failed: {0}"),
+        (@"\APE patch failed: ([\s\S]+)\z", "PE patch failed: {0}"),
+        (@"\AFailed to unpatch Game\.patched\.exe: ([\s\S]+)\z", "Failed to unpatch Game.patched.exe: {0}")
     ];
     public static string Describe(string source)
     {
@@ -121,7 +128,7 @@ public sealed class L : INotifyPropertyChanged
         CultureInfo.CurrentUICulture = CultureInfo.DefaultThreadCurrentUICulture = Culture;
         if (Language == selected) return;
         Language = selected;
-        shownCache = null;
+        _shownCache = null;
         PropertyChanged?.Invoke(this, new("Item[]"));
         PropertyChanged?.Invoke(this, new(nameof(Language)));
     }

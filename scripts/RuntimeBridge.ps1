@@ -188,7 +188,7 @@ function Owned-Server($process, [string]$name) {
     # A release runs each server's own executable from app\, under LocalExile.exe.
     if ($script:isRelease) { return $process -and (Same-Path $process.ExecutablePath (At "app\GameServer.$name.exe")) }
     if (-not $process -or $process.Name -ine 'dotnet.exe') { return $false }
-    $relative = "src\GameServer.$name\bin\Debug\net10.0\GameServer.$name.dll"
+    $configs = @("src\GameServer.$name\bin\Debug\net10.0\GameServer.$name.dll", "src\GameServer.$name\bin\Release\net10.0\GameServer.$name.dll")
     $arguments = Split-Arguments $process.CommandLine
     if ($arguments.Count -lt 2) { return $false }
     $expectedCount = if ($name -eq 'Auth') { 3 } else { 2 }
@@ -196,7 +196,11 @@ function Owned-Server($process, [string]$name) {
     if ($name -eq 'Auth' -and $arguments[2] -ine 'serve') { return $false }
     # An absolute DLL alone doesn't establish the working directory (and hence save/config identity).
     # Upstream starts a dedicated cmd with checkout-specific absolute log destinations: verify that parent too.
-    if ($arguments[1] -ine $relative -and -not (Same-Path $arguments[1] (At $relative))) { return $false }
+    $relative = $null
+    foreach ($candidate in $configs) {
+        if ($arguments[1] -ieq $candidate -or (Same-Path $arguments[1] (At $candidate))) { $relative = $candidate; break }
+    }
+    if (-not $relative) { return $false }
     $parent = $script:byId[[int]$process.ParentProcessId]
     if (-not $parent -or $parent.Name -ine 'cmd.exe' -or $parent.CreationDate -gt $process.CreationDate) { return $false }
     # live.ps1 names the DLL by its path under the checkout, or (LocalExile's launcher since 2026-10-31) by its full path
@@ -226,7 +230,8 @@ function Descends-From($process, $ancestor) {
     return $false
 }
 function Owned-WatchedGateway($process, $watcher) {
-    return $process -and (Same-Path $process.ExecutablePath (At 'src\GameServer.Gateway\bin\Debug\net10.0\GameServer.Gateway.exe')) -and (Descends-From $process $watcher)
+    return $process -and ((Same-Path $process.ExecutablePath (At 'src\GameServer.Gateway\bin\Debug\net10.0\GameServer.Gateway.exe')) -or
+        (Same-Path $process.ExecutablePath (At 'src\GameServer.Gateway\bin\Release\net10.0\GameServer.Gateway.exe'))) -and (Descends-From $process $watcher)
 }
 # A LocalExile server or watcher, of this checkout or any other: what live.ps1 stops by name.
 function Test-ServerProcess($process) {
@@ -469,7 +474,17 @@ function Build-GatewayMods([switch]$NoDependencies, [switch]$AllowRetire, [strin
     if ($AllowRetire) { Retire-RemovedManagedMods }
     if (-not (Test-Path -LiteralPath $source -PathType Container)) { return }
     Assert-Physical $source
-    $projects = @(Get-ChildItem -LiteralPath $source -Filter *.csproj -File -Recurse | Sort-Object FullName)
+    $projects = @(@(
+        foreach ($modDir in Get-ChildItem -LiteralPath $source -Directory) {
+            Assert-Physical $modDir.FullName
+            Get-ChildItem -LiteralPath $modDir.FullName -Filter *.csproj -File
+            $serverDir = Join-Path $modDir.FullName 'Server'
+            if (Test-Path -LiteralPath $serverDir -PathType Container) {
+                Assert-Physical $serverDir
+                Get-ChildItem -LiteralPath $serverDir -Filter *.csproj -File
+            }
+        }
+    ) | Sort-Object FullName)
     foreach ($project in $projects) {
         Assert-Physical $project.FullName
         Set-Stage 'Building mods' $project.BaseName

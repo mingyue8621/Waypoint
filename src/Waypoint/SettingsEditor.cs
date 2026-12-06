@@ -261,8 +261,8 @@ sealed class SettingsEditor : StackPanel
                 }
                 else
                 {
-                    // A key is the mod's own data (an item name, a monster id): it stays English in the file and only reads
-                    // translated here, so the text box shows the catalog's text and hands the source back when saved.
+                    // A map key is the mod's own data (an item name, a monster id): keep the canonical English key in
+                    // the saved file while showing the localized label in the editor.
                     var keyBox = new TextBox { Text = key.Length > 0 ? L.Text(key) : key, Tag = key };
                     row.Children.Add(keyBox); keyBox.TextChanged += (_, _) => Change();
                     readKey = () => L.Source(keyBox.Text ?? "", keyBox.Tag as string ?? "");

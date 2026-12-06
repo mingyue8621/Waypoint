@@ -35,14 +35,14 @@ public partial class App : Application
         SessionLog.Open(SupportReport.LogFolder, $"Waypoint {Updates.Current} · {Environment.OSVersion} · .NET {Environment.Version}");
         // Path validation prepares warnings for the window in the selected language.
         L.Current.SetLanguage(Settings.Language);
-        // The player's folders and tools, before anything reads a folder or starts a tool.
-        Settings.ApplyPaths();
         Theme.Apply(Settings.Appearance);
         Repo.UseLocalProfile = Settings.UseLocalProfile;
         try
         {
             var options = AppStartupOptions.Parse(e.Args, Environment.CurrentDirectory);
             if (!options.AllowMultiple && !await BecomePrimary(options)) { Shutdown(0); return; }
+            // Resolve the data folder before the setup guide or main window opens the adapter.
+            Settings.ApplyPaths();
             string? root = Repo.Find(options.RepositoryPath ?? Settings.ServerPath, Environment.CurrentDirectory);
             // The saved folder is not there any more (moved, renamed, a drive not connected). That is not a first start:
             // Waypoint says so and offers the ways on, and only "Set up again…" leads to the guide below.
@@ -54,17 +54,16 @@ public partial class App : Application
                 root = question.Chosen;
                 SessionLog.Current?.Write(root is null ? "Answer: the setup guide" : "Answer: " + root);
             }
-            if (root is null)
+            while (root is null)
             {
                 var guide = new SetupWizard(Settings, null, null);
                 guide.ShowDialog();
                 root = guide.Checkout;
                 _createAccount = guide.CreateAccountNext;
-                if (root is null && guide.Skipped)
-                {
-                    var chooser = new CheckoutDialog(null, Settings.ServerPath);
-                    if (chooser.ShowDialog() == true) root = chooser.Chosen;
-                }
+                if (root is not null || !guide.Skipped) break;
+                var chooser = new CheckoutDialog(null, Settings.ServerPath, allowSetup: true);
+                if (chooser.ShowDialog() == true) root = chooser.Chosen;
+                else if (!chooser.OpenSetup) break;
             }
             if (root is null) { Shutdown(0); return; }
             // A source copy its user went to on purpose (the guide, the chooser, --repo, the folder Waypoint was started
