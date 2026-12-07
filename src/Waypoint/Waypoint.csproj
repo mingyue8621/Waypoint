@@ -12,10 +12,8 @@
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>Waypoint</AssemblyName>
     <RootNamespace>Waypoint</RootNamespace>
-    <!-- Only Release carries win-x64. A Debug build with a RID produces an AMD64 assembly, and the XAML designer's host
-         process is MSIL: it cannot load it, so every type fails to resolve and the designer reports "invalid markup" and
-         unclosed MarkupExtensions on every file. Debug stays AnyCPU so the designer works; releasing still targets win-x64. -->
-    <RuntimeIdentifier Condition="'$(Configuration)' == 'Release'">win-x64</RuntimeIdentifier>
+    <StartupObject>Waypoint.Program</StartupObject>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
