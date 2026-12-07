@@ -12085,4 +12085,7 @@ Gateway 最近报告的事件。打开 Gateway 输出查看详情。</value>
   <data name="Text_ffd7f7c8013d" xml:space="preserve">
     <value>领先 LocalExile {0} 个提交</value>
   </data>
+  <data name="Text_c804702d0b28" xml:space="preserve">
+    <value>地图查看器需要游戏数据（data\game-files.zip 与 data\tables），以及源码目录里的地形生成器或安装自带的库。</value>
+  </data>
 </root>
